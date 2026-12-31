@@ -1122,7 +1122,7 @@
       });
     });
     if (!out.length) return null;
-    return out.join(' and ');
+    return out.slice(0, 2).join(' and ');
   }
 
   function toEnAnalysis(aKo) {
