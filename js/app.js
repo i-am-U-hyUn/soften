@@ -436,6 +436,18 @@
     els.input.focus();
   });
 
+  var wordmarkLink = $('wordmarkLink');
+  if (wordmarkLink) {
+    wordmarkLink.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      els.input.value = '';
+      state.autoOut = true;
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      els.input.focus();
+    });
+  }
+
   /* ───────── static texts ───────── */
 
   function applyStaticTexts() {
