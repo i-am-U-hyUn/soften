@@ -1568,6 +1568,58 @@
     return buildEnResult(a, hl, strength);
   }
 
+  /* ───────────── English → Korean (reverse lookup) ───────────── */
+
+  var EN_OBJ_KO = (function () {
+    var o = {};
+    for (var k in KO_OBJ_EN) { if (!(KO_OBJ_EN[k] in o)) o[KO_OBJ_EN[k]] = k; }
+    return o;
+  })();
+  var EN_WHO_KO = (function () {
+    var o = { 'your team': '담당팀' };
+    for (var k in KO_WHO_TEAM) { if (!(KO_WHO_TEAM[k] in o)) o[KO_WHO_TEAM[k]] = k; }
+    for (var r in KO_WHO_ROLE) { if (!(KO_WHO_ROLE[r] in o)) o[KO_WHO_ROLE[r]] = r; }
+    return o;
+  })();
+  var EN_IMPACT_KO = {
+    'a timeline slip': '일정 차질', 'a delay': '일정 지연', 'a customer-facing issue': '고객 대응 이슈',
+    'rework': '재작업', 'a financial loss': '비용 손실', 'an operational issue': '운영 이슈',
+    'budget pressure': '예산 부담', 'extra planning': '일정 부담', 'a quality gap': '품질 저하',
+    'follow-up work': '추가 작업', 'a significant setback': '큰 차질', 'a major disruption': '운영 이슈',
+    'a missed deadline': '일정 차질', 'a lost opportunity': '기회 손실', 'a tight turnaround': '일정 촉박', 'a win': '성과'
+  };
+
+  function reframeEnToKo(raw, strength) {
+    var text = (raw || '').trim();
+    if (!text) {
+      return { empty: true, lang: 'ko', analysis: null, highlights: [], counts: { blame: 0, judgment: 0, command: 0, nuance: 0 }, nuances: [], tones: [] };
+    }
+    var e = analyzeEn(text);
+    var who = null;
+    if (e.who) who = (e.whoKind === 'team' || e.whoKind === 'role') ? (EN_WHO_KO[e.who] || e.who) : e.who;
+    var objWords = [];
+    if (e.objBare) {
+      e.objBare.split(' and ').forEach(function (w) { var k = EN_OBJ_KO[w]; if (k && objWords.indexOf(k) < 0) objWords.push(k); });
+    }
+    var issues = [];
+    e.issues.forEach(function (i) { var k = i === 'deadline' ? 'request' : i; if (issues.indexOf(k) < 0) issues.push(k); });
+    var a = {
+      raw: text, who: who, whoKind: e.whoKind, obj: objWords.join(' '), objWords: objWords, pronounObj: false,
+      issues: issues, primary: issues[0] || null,
+      impact: EN_IMPACT_KO[e.impact] || '추가 작업', impactExplicit: !!e.impactExplicit, urgent: e.urgent
+    };
+    var hl = findHighlightsEn(text);
+    var counts = { blame: 0, judgment: 0, command: 0, nuance: 0 };
+    hl.forEach(function (h) { counts[h.type]++; });
+    var nu = collectNuances(text).filter(function (n) {
+      return hl.some(function (h) { return h.start === n.start && h.end === n.end && h.type === 'nuance'; });
+    });
+    var tones = TONES.map(function (t) {
+      return { id: t.id, no: t.no, name: t.name, tag: t.tag, desc: t.desc, text: buildText(a, t.id, strength) };
+    });
+    return { empty: false, lang: 'ko', analysis: a, highlights: hl, counts: counts, nuances: nu, tones: tones };
+  }
+
   global.SOFTEN = {
     TONES: TONES,
     STRENGTHS: STRENGTHS,
@@ -1590,6 +1642,7 @@
     collectNuances: collectNuances,
     reframe: reframe,
     reframeEn: reframeEn,
-    reframeKoToEn: reframeKoToEn
+    reframeKoToEn: reframeKoToEn,
+    reframeEnToKo: reframeEnToKo
   };
 })(typeof window !== 'undefined' ? window : globalThis);

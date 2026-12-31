@@ -1,4 +1,4 @@
-/* Soften — UI wiring · KO/EN · BYOK settings · copy · AI polish */
+/* Soften v3 — input → four tones · output language toggle · copy · BYOK AI */
 (function () {
   'use strict';
 
@@ -6,6 +6,19 @@
   var STRENGTH_KEY = 'soften.strength.v1';
   var LANG_KEY = 'soften.lang.v1';
   var DEFAULT_MODEL = { gemini: 'gemini-2.5-flash', openai: 'gpt-4o-mini' };
+  var TONE_IDS = ['exec', 'peer', 'client', 'feedback'];
+
+  var SAMPLES = {
+    ko: ['A가 늦게 줘서 다 망함', '숫자 틀림 다시 해와', 'Merry Christmas, guys please finish ASAP', '이거 너무 비싸 돈아까움'],
+    en: ['A sent it late and ruined everything', 'Wrong numbers, redo this', 'Merry Christmas, guys please finish ASAP', 'This is way too expensive']
+  };
+
+  /* short, replacement-only notes for Korean sharp edges */
+  var JUDGMENT_KO = {
+    delay: '일정 차질', notsent: '전달 지연', error: '오류', missing: '누락', cost: '예산 부담',
+    reject: '우선순위 검토', quality: '품질 기준', change: '수정', deadline: '일정', request: '요청',
+    praise: '감사', general: '사실'
+  };
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -14,133 +27,111 @@
     });
   }
 
-  /* ───────── interface strings ───────── */
-
   var I18N = {
     ko: {
-      docTitle: 'Soften — 비즈니스 완충 에디터',
-      metaDesc: '거칠게 던진 말을 그럴듯한 비즈니스 문장으로. 임원·동료·고객사·1:1 피드백 네 가지 톤으로 부드럽게 바꿔 드립니다.',
-      settingsBtn: '설정',
-      settingsTitleHtml: 'AI로 한 번 더 다듬기 <span class="opt">선택</span>',
-      settingsClose: '닫기',
-      settingsLede: '기본 변환은 브라우저 안에서 바로 동작합니다. 내 Gemini·OpenAI 키를 연결하면, 어려운 문장이나 복잡한 상황도 AI가 한 번 더 다듬어 줍니다.',
+      settings: '설정',
+      settingsTitleHtml: 'AI로 다듬기 <span class="opt">선택</span>',
+      close: '닫기',
       providerLabel: 'AI 제공자',
       modelLabel: '모델',
       keyLabel: 'API 키',
       saveKey: '저장',
       deleteKey: '키 삭제',
-      settingsNoteHtml: '키는 이 브라우저(<code>localStorage</code>)에만 저장되고 서버로 보내지 않아요. <strong>‘AI로 더 다듬기’</strong>를 누를 때만 입력한 문장과 함께 선택한 AI 제공자에게 전송됩니다. 공용 기기에서는 키를 저장하지 마세요.',
-      heroH1Html: '거칠게 던지고,<br>보내도 되는 말로.',
-      lede: '어순이 뒤섞여도, 반말이어도 괜찮아요. 머릿속에 떠오른 그대로 적으면 네 가지 톤으로 완충해 드립니다.',
-      rawAria: '거친 문장 입력',
-      placeholder: '예: A가 늦게 줘서 다 망함',
-      hint: '떠오른 그대로 · Ctrl/⌘ + Enter로 정리',
-      clear: '지우기',
-      samplesAria: '예시 문장',
-      hlAria: '직격탄 감지',
-      strengthLabel: '완충 강도',
+      settingsNote: '키는 이 브라우저에만 저장됩니다. ‘AI로 다듬기’를 누를 때만 입력한 문장과 키가 선택한 제공자에게 전송됩니다.',
+      rawAria: '문장이나 메모 입력',
+      placeholder: '문장이나 메모 입력',
+      langAria: '출력 언어',
+      strengthAria: '강도',
+      samplesAria: '예시',
+      resultAria: '결과',
       seg0: '담백', seg1: '표준', seg2: '완충',
-      resultsH2: '보낼 수 있는 문장',
-      resultsAria: '변환 결과',
-      emptyHtml: '위에 거친 문장을 적으면<br>여기에 네 가지 톤의 문장이 나타납니다.',
-      resultsFoot: '룰 기반 변환은 이 브라우저 안에서만 이뤄지고, 적은 내용은 어디에도 저장·전송되지 않아요.',
-      footText: '거친 말은 놔두고, 사실은 남기고, 관계는 지키는 비즈니스 문장 편집기.',
-      aiBtn: 'AI로 더 다듬기',
-      aiBusy: 'AI가 다듬는 중…',
-      aiRevert: '룰 결과로 되돌리기',
-      aiThinking: function (p) { return p + '가 문장을 다듬고 있어요…'; },
-      aiOk: 'AI가 다듬은 문장이에요. 사실은 그대로 두고 표현만 부드럽게 바꿨습니다.',
-      aiErr: function (msg) { return 'AI 변환에 실패했어요: ' + msg + ' 아래 룰 결과를 그대로 보내도 괜찮아요.'; },
-      savedKey: '저장된 키가 이 브라우저에 있습니다.',
-      saved: '저장됨 — 이 브라우저에만 보관합니다.',
-      needKey: 'API 키를 입력해 주세요.',
-      deleted: '삭제됨 — 이제 룰 엔진만 사용합니다.',
-      memo: { blame: '대상 대신 상황으로', judgment: '사실과 영향만', command: '부탁으로' },
-      memoCalm: '직격탄 표현이 눈에 띄지 않아요. 그대로 보내도 괜찮은 담백한 문장이에요.',
-      langNoteEn: '영어 입력을 감지해 영어 톤으로 변환했어요.',
-      langNoteEnBtn: 'EN 화면으로',
-      langNoteKo: '한국어 입력을 감지했어요.',
-      langNoteKoBtn: 'KO 화면으로',
+      clear: '지우기',
+      footer: '입력 내용은 브라우저에만 처리됩니다.',
+      tones: { exec: '임원 보고', peer: '동료 협업', client: '고객 메일', feedback: '1:1 피드백' },
       copy: '복사', copied: '복사됨', copyFail: '복사 실패',
-      copyAria: function (name) { return name + ' 문장 복사'; }
+      copyAria: function (name) { return name + ' 복사'; },
+      aiBtn: 'AI로 다듬기',
+      aiBusy: '다듬는 중…',
+      aiRevert: '되돌리기',
+      aiThinking: function (p) { return p + '가 다듬는 중…'; },
+      aiOk: 'AI가 다듬은 결과입니다.',
+      aiErr: function (msg) { return 'AI 변환 실패: ' + msg; },
+      savedKey: '저장된 키가 있습니다.',
+      saved: '저장됨',
+      needKey: 'API 키를 입력해 주세요.',
+      deleted: '삭제됨'
     },
     en: {
-      docTitle: 'Soften — Business Tone Editor',
-      metaDesc: 'Rough thoughts in, send-ready lines out. Soften blunt messages into four business tones — executive, peer, client, and 1:1 feedback.',
-      settingsBtn: 'Settings',
-      settingsTitleHtml: 'AI polish <span class="opt">optional</span>',
-      settingsClose: 'Close',
-      settingsLede: 'The basic conversion runs right in your browser. Connect your own Gemini or OpenAI key and AI will polish difficult or complex messages one more time.',
-      providerLabel: 'AI provider',
+      settings: 'Settings',
+      settingsTitleHtml: 'Refine with AI <span class="opt">optional</span>',
+      close: 'Close',
+      providerLabel: 'Provider',
       modelLabel: 'Model',
       keyLabel: 'API key',
       saveKey: 'Save',
       deleteKey: 'Delete key',
-      settingsNoteHtml: 'Your key is stored only in this browser (<code>localStorage</code>) and never sent to a server. It goes to the AI provider you choose, together with your message, only when you press <strong>“Refine with AI.”</strong> Don’t save a key on a shared device.',
-      heroH1Html: 'Say it raw.<br>Send it right.',
-      lede: 'Messy word order or a blunt tone is fine. Type what’s on your mind and we’ll turn it into four business-ready tones.',
-      rawAria: 'Raw message',
-      placeholder: 'e.g. A sent it late and ruined everything',
-      hint: 'Type it as it comes · Ctrl/⌘ + Enter to soften',
-      clear: 'Clear',
-      samplesAria: 'Example lines',
-      hlAria: 'Sharp-edge check',
-      strengthLabel: 'Softening level',
+      settingsNote: 'The key is stored only in this browser. It goes to your chosen provider together with the message only when you press “Refine with AI”.',
+      rawAria: 'Message or note',
+      placeholder: 'Type a message or note',
+      langAria: 'Output language',
+      strengthAria: 'Strength',
+      samplesAria: 'Examples',
+      resultAria: 'Results',
       seg0: 'Direct', seg1: 'Standard', seg2: 'Diplomatic',
-      resultsH2: 'Ready-to-send lines',
-      resultsAria: 'Results',
-      emptyHtml: 'Type a rough line above and<br>four tones will appear here.',
-      resultsFoot: 'The rule-based conversion runs entirely in this browser — nothing you type is stored or sent.',
-      footText: 'Drop the edge, keep the facts, protect the relationship — a business tone editor.',
-      aiBtn: 'Refine with AI',
-      aiBusy: 'AI is polishing…',
-      aiRevert: 'Back to rule version',
-      aiThinking: function (p) { return p + ' is polishing the message…'; },
-      aiOk: 'AI-polished versions. The facts are unchanged — only the phrasing is softer.',
-      aiErr: function (msg) { return 'AI refinement failed: ' + msg + ' You can still send the rule version below.'; },
-      savedKey: 'A saved key is stored in this browser.',
-      saved: 'Saved — kept only in this browser.',
-      needKey: 'Please enter an API key.',
-      deleted: 'Deleted — now using the rule engine only.',
-      memo: { blame: 'talk about the work, not the person', judgment: 'stick to facts and impact', command: 'rephrase as a request' },
-      memoCalm: 'Nothing sharp stands out — this reads plainly enough to send as is.',
-      langNoteEn: 'English input detected — softened into English tones.',
-      langNoteEnBtn: 'Switch to EN',
-      langNoteKo: 'Korean input detected — softened into English.',
-      langNoteKoBtn: 'View in Korean',
+      clear: 'Clear',
+      footer: 'Your text is processed only in your browser.',
+      tones: { exec: 'Executive', peer: 'Peer', client: 'Client', feedback: '1:1' },
       copy: 'Copy', copied: 'Copied', copyFail: 'Copy failed',
-      copyAria: function (name) { return 'Copy: ' + name; }
+      copyAria: function (name) { return 'Copy: ' + name; },
+      aiBtn: 'Refine with AI',
+      aiBusy: 'Refining…',
+      aiRevert: 'Undo',
+      aiThinking: function (p) { return p + ' is refining…'; },
+      aiOk: 'Refined with AI.',
+      aiErr: function (msg) { return 'AI failed: ' + msg; },
+      savedKey: 'A key is saved in this browser.',
+      saved: 'Saved',
+      needKey: 'Enter an API key.',
+      deleted: 'Deleted'
     }
   };
 
   var els = {
-    input: $('rawInput'), clearBtn: $('clearBtn'),
+    input: $('rawInput'),
+    clearBtn: $('clearBtn'),
     chips: Array.prototype.slice.call(document.querySelectorAll('.chip')),
-    langBtns: Array.prototype.slice.call(document.querySelectorAll('.lang-btn')),
-    langNote: $('langNote'),
-    hlCard: $('hlCard'), hlText: $('hlText'), hlMemo: $('hlMemo'), hlAnalysis: $('hlAnalysis'),
-    segs: Array.prototype.slice.call(document.querySelectorAll('.seg')),
-    strengthLabel: $('strengthLabel'), strengthNote: $('strengthNote'),
-    emptyState: $('emptyState'), cards: $('toneCards'), aiBtn: $('aiBtn'), aiStatus: $('aiStatus'),
-    settingsBtn: $('settingsBtn'), settingsPanel: $('settingsPanel'), settingsClose: $('settingsClose'),
-    aiDot: $('aiDot'), providerBtns: Array.prototype.slice.call(document.querySelectorAll('.provider-btn')),
-    modelInput: $('modelInput'), keyInput: $('keyInput'), saveKeyBtn: $('saveKeyBtn'),
-    deleteKeyBtn: $('deleteKeyBtn'), settingsStatus: $('settingsStatus')
+    langBtns: Array.prototype.slice.call(document.querySelectorAll('#langSeg .seg-btn')),
+    strengthBtns: Array.prototype.slice.call(document.querySelectorAll('#strengthSeg .seg-btn')),
+    changes: $('changes'),
+    aiStatus: $('aiStatus'),
+    tones: $('tones'),
+    resultPane: $('resultPane'),
+    settingsBtn: $('settingsBtn'),
+    settingsPanel: $('settingsPanel'),
+    settingsClose: $('settingsClose'),
+    providerBtns: Array.prototype.slice.call(document.querySelectorAll('.provider-btn')),
+    modelInput: $('modelInput'),
+    keyInput: $('keyInput'),
+    saveKeyBtn: $('saveKeyBtn'),
+    deleteKeyBtn: $('deleteKeyBtn'),
+    settingsStatus: $('settingsStatus'),
+    aiBtn: $('aiBtn')
   };
 
   var state = {
-    lang: 'ko',
-    outLang: 'ko',
+    lang: 'ko',       // output language = interface language
+    autoOut: true,    // follow the input language until the user picks one
     provider: 'gemini',
     key: '',
     model: '',
     strength: 1,
     res: null,
     currentTones: {},
-    aiTones: null,
     busy: false,
     inputTimer: null
   };
+
+  function N() { return I18N[state.lang]; }
 
   /* ───────── storage ───────── */
 
@@ -173,95 +164,107 @@
 
   function hasKey() { return !!(state.key && state.key.trim()); }
   function modelFor(provider) { return (state.model && state.model.trim()) || DEFAULT_MODEL[provider]; }
-  function sampleList() { return state.lang === 'en' ? SOFTEN.EN.SAMPLES : SOFTEN.SAMPLES; }
-  function strengthList() { return state.lang === 'en' ? SOFTEN.EN.STRENGTHS : SOFTEN.STRENGTHS; }
-  function toneList(lang) { return lang === 'en' ? SOFTEN.EN.TONES : SOFTEN.TONES; }
 
-  /* ───────── highlight + editor's memo ───────── */
+  /* ───────── result computation ───────── */
 
-  function renderHighlight(res) {
-    var raw = res.analysis.raw;
-    var hl = res.highlights;
-    var html = '';
-    var pos = 0;
-    hl.forEach(function (h) {
-      html += esc(raw.slice(pos, h.start));
-      html += '<mark class="hl hl-' + h.type + '">' + esc(raw.slice(h.start, h.end)) + '</mark>';
-      pos = h.end;
-    });
-    html += esc(raw.slice(pos));
-    els.hlText.innerHTML = html;
+  function detectInputLang(raw) {
+    if (/[가-힣]/.test(raw)) return 'ko';
+    if (/[A-Za-z]/.test(raw)) return 'en';
+    return null;
+  }
 
-    var N = I18N[state.lang];
-    var items = [];
-    var groups = {};
-    var order = [];
-    var seen = {};
-    function quote(t) { return '<span class="memo-from">“' + esc(t) + '”</span>'; }
-    hl.forEach(function (h) {
-      var txt = raw.slice(h.start, h.end).replace(/\s+/g, ' ');
-      var key = h.type + '|' + txt.toLowerCase();
-      if (seen[key]) return;
-      seen[key] = 1;
-      if (h.type === 'nuance') {
-        var n = null;
-        (res.nuances || []).forEach(function (x) {
-          if (x.start === h.start && x.end === h.end) n = x;
-        });
-        if (!n) return;
-        var why = n.why && n.why[state.lang] ? ' (' + n.why[state.lang] + ')' : '';
-        items.push(quote(txt) + ' → ' + esc(n.to.slice(0, 2).join(' / ')) + esc(why));
-      } else if (N.memo[h.type]) {
-        if (!groups[h.type]) { groups[h.type] = []; order.push(h.type); }
-        groups[h.type].push(txt);
-      }
-    });
-    order.forEach(function (type) {
-      items.push(groups[type].map(quote).join(', ') + ' → ' + esc(N.memo[type]));
-    });
-    if (items.length > 5) items = items.slice(0, 5);
-    if (items.length) {
-      els.hlMemo.className = 'hl-memo';
-      els.hlMemo.innerHTML = items.join('<span class="memo-sep"> · </span>');
-    } else {
-      els.hlMemo.className = 'hl-memo calm';
-      els.hlMemo.textContent = N.memoCalm;
+  function computeResult(raw) {
+    var inLang = detectInputLang(raw) || state.lang;
+    if (state.lang === 'en') {
+      return inLang === 'ko' ? SOFTEN.reframeKoToEn(raw, state.strength) : SOFTEN.reframeEn(raw, state.strength);
     }
+    return inLang === 'ko' ? SOFTEN.reframe(raw, state.strength) : SOFTEN.reframeEnToKo(raw, state.strength);
+  }
 
-    var a = res.analysis;
-    var isEn = res.lang === 'en';
-    var catLabel = isEn ? SOFTEN.EN.CAT_LABEL : SOFTEN.CAT_LABEL;
-    var T = isEn ? SOFTEN.EN.TEXT : SOFTEN.KO_TEXT;
-    var parts = [];
-    if (a.target || a.who) parts.push(T.aWho + (a.target || a.who));
-    if (a.issues.length) parts.push(T.aIssue + a.issues.map(function (i) { return catLabel[i] || i; }).join(' · '));
-    if (a.impactExplicit) parts.push(T.aImpact + a.impact);
-    if (a.urgent) parts.push(T.aUrgent);
-    els.hlAnalysis.textContent = T.aPrefix + (parts.length ? parts.join(' · ') : T.aNone);
+  /* ───────── one-line replacement note ───────── */
+
+  function buildChangeItems(res, raw) {
+    var hl = res.highlights || [];
+    var outEn = res.lang === 'en';
+    var nuByPos = {};
+    (res.nuances || []).forEach(function (n) { nuByPos[n.start + ':' + n.end] = n; });
+    var tonesText = (res.tones || []).map(function (t) { return t.text; }).join(' ');
+    var seenType = {};
+    var items = [];
+
+    hl.forEach(function (h) {
+      var txt = raw.slice(h.start, h.end).replace(/\s+/g, ' ').trim();
+      if (!txt) return;
+      if (h.type === 'nuance') {
+        var n = nuByPos[h.start + ':' + h.end];
+        if (!n) return;
+        var to = n.to[0];
+        for (var i = 0; i < n.to.length; i++) {
+          if (tonesText.indexOf(n.to[i]) >= 0) { to = n.to[i]; break; }
+        }
+        items.push({ from: txt, to: to });
+        return;
+      }
+      if (seenType[h.type]) return;
+      seenType[h.type] = 1;
+      var toTxt;
+      if (h.type === 'blame') toTxt = outEn ? 'role / process' : '담당·과정';
+      else if (h.type === 'command') toTxt = outEn ? 'request' : '부탁';
+      else toTxt = outEn ? (res.analysis.impact || 'facts') : (JUDGMENT_KO[(res.analysis && res.analysis.primary) || 'general'] || '사실');
+      items.push({ from: txt, to: toTxt });
+    });
+    return items.slice(0, 4);
+  }
+
+  function renderChanges(res, raw) {
+    var items = buildChangeItems(res, raw);
+    if (!items.length) {
+      els.changes.hidden = true;
+      els.changes.innerHTML = '';
+      return;
+    }
+    els.changes.hidden = false;
+    els.changes.innerHTML = items.map(function (it) {
+      return '<span class="chg"><mark>' + esc(it.from) + '</mark><span class="arr">→</span> ' + esc(it.to) + '</span>';
+    }).join('<span class="dot">·</span>');
   }
 
   /* ───────── tone rows ───────── */
 
-  function copyWord(lang, kind) {
-    var M = I18N[lang === 'en' ? 'en' : 'ko'];
-    return kind === 'copied' ? M.copied : (kind === 'fail' ? M.copyFail : M.copy);
-  }
-
-  function renderCards(tones, isAi, lang) {
-    var M = I18N[lang === 'en' ? 'en' : 'ko'];
+  function renderTones(tones, isAi) {
+    var T = N();
     state.currentTones = {};
     var html = '';
-    tones.forEach(function (t) {
-      state.currentTones[t.id] = t.text;
-      html += '<article class="tone-row' + (isAi ? ' is-ai' : '') + '" data-tone="' + t.id + '">' +
-        '<h3 class="tone-name">' + esc(t.name) + '</h3>' +
-        '<button class="copy-link" type="button" data-copy="' + t.id + '" aria-label="' + esc(M.copyAria(t.name)) + '">' + esc(M.copy) + '</button>' +
-        '<p class="tone-desc">' + esc(t.desc) + '</p>' +
+    TONE_IDS.forEach(function (id) {
+      var t = tones.filter(function (x) { return x.id === id; })[0];
+      if (!t) return;
+      var label = T.tones[id] || t.name;
+      state.currentTones[id] = t.text;
+      html += '<article class="tone' + (isAi ? ' is-ai' : '') + '" data-tone="' + id + '">' +
+        '<div class="tone-head"><h2 class="tone-label">' + esc(label) + '</h2>' +
+        '<button class="copy" type="button" data-copy="' + id + '" aria-label="' + esc(T.copyAria(label)) + '">' + esc(T.copy) + '</button></div>' +
         '<p class="tone-text">' + esc(t.text) + '</p>' +
         '</article>';
     });
-    els.cards.innerHTML = html;
+    els.tones.innerHTML = html;
   }
+
+  els.tones.addEventListener('click', function (ev) {
+    var btn = ev.target.closest ? ev.target.closest('[data-copy]') : null;
+    if (!btn) return;
+    var id = btn.getAttribute('data-copy');
+    var text = state.currentTones[id] || '';
+    if (!text) return;
+    var T = N();
+    copyText(text).then(function (ok) {
+      btn.textContent = ok ? T.copied : T.copyFail;
+      if (ok) btn.classList.add('copied');
+      setTimeout(function () {
+        btn.classList.remove('copied');
+        btn.textContent = T.copy;
+      }, 1600);
+    });
+  });
 
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) {
@@ -283,28 +286,7 @@
     } catch (e) { return false; }
   }
 
-  els.cards.addEventListener('click', function (ev) {
-    var btn = ev.target.closest ? ev.target.closest('[data-copy]') : null;
-    if (!btn) return;
-    var id = btn.getAttribute('data-copy');
-    var text = state.currentTones[id] || '';
-    if (!text) return;
-    var lang = state.outLang === 'en' ? 'en' : 'ko';
-    copyText(text).then(function (ok) {
-      if (ok) {
-        btn.classList.add('copied');
-        btn.textContent = copyWord(lang, 'copied');
-      } else {
-        btn.textContent = copyWord(lang, 'fail');
-      }
-      setTimeout(function () {
-        btn.classList.remove('copied');
-        btn.textContent = copyWord(lang, 'copy');
-      }, 1600);
-    });
-  });
-
-  /* ───────── render ───────── */
+  /* ───────── AI status + button ───────── */
 
   function hideAiStatus() {
     els.aiStatus.hidden = true;
@@ -314,92 +296,63 @@
   function showAiStatus(kind, msg, withRevert) {
     els.aiStatus.hidden = false;
     els.aiStatus.className = 'ai-status' + (kind ? (' ' + kind) : '');
-    els.aiStatus.innerHTML = esc(msg) + (withRevert ? ' <button class="quiet-link" type="button" id="aiRevert">' + esc(I18N[state.lang].aiRevert) + '</button>' : '');
+    els.aiStatus.innerHTML = esc(msg) + (withRevert
+      ? ' <button class="text-btn" type="button" id="aiRevert">' + esc(N().aiRevert) + '</button>' : '');
   }
   els.aiStatus.addEventListener('click', function (ev) {
     if (ev.target && ev.target.id === 'aiRevert') {
-      state.aiTones = null;
       hideAiStatus();
-      if (state.res) renderCards(state.res.tones, false, state.res.lang);
+      if (state.res) renderTones(state.res.tones, false);
     }
   });
 
   function updateAiBtn() {
-    var N = I18N[state.lang];
     var show = hasKey() && !!els.input.value.trim();
     els.aiBtn.hidden = !show;
     els.aiBtn.disabled = state.busy;
-    els.aiBtn.textContent = state.busy ? N.aiBusy : N.aiBtn;
-  }
-  function updateAiDot() { els.aiDot.hidden = !hasKey(); }
-
-  function detectInputLang(raw) {
-    if (/[가-힣]/.test(raw)) return 'ko';
-    if (/[A-Za-z]/.test(raw)) return 'en';
-    return state.lang;
+    els.aiBtn.textContent = state.busy ? N().aiBusy : N().aiBtn;
   }
 
-  function computeResult(raw) {
-    var inLang = detectInputLang(raw);
-    if (state.lang === 'en') {
-      return inLang === 'ko' ? SOFTEN.reframeKoToEn(raw, state.strength) : SOFTEN.reframeEn(raw, state.strength);
-    }
-    return inLang === 'en' ? SOFTEN.reframeEn(raw, state.strength) : SOFTEN.reframe(raw, state.strength);
-  }
-
-  function renderLangNote(raw) {
-    var N = I18N[state.lang];
-    var inLang = detectInputLang(raw);
-    if (state.lang === 'ko' && inLang === 'en') {
-      els.langNote.hidden = false;
-      els.langNote.innerHTML = esc(N.langNoteEn) + ' <button class="quiet-link" type="button" id="langNoteBtn">' + esc(N.langNoteEnBtn) + '</button>';
-    } else if (state.lang === 'en' && inLang === 'ko') {
-      els.langNote.hidden = false;
-      els.langNote.innerHTML = esc(N.langNoteKo) + ' <button class="quiet-link" type="button" id="langNoteBtn">' + esc(N.langNoteKoBtn) + '</button>';
-    } else {
-      els.langNote.hidden = true;
-      els.langNote.innerHTML = '';
-    }
-  }
+  /* ───────── render ───────── */
 
   function render() {
     var raw = els.input.value;
-    state.aiTones = null;
     hideAiStatus();
 
     if (!raw.trim()) {
       state.res = null;
       state.currentTones = {};
-      state.outLang = state.lang;
-      els.cards.innerHTML = '';
-      els.cards.hidden = true;
-      els.hlCard.hidden = true;
-      els.langNote.hidden = true;
-      els.emptyState.hidden = false;
+      els.tones.innerHTML = '';
+      els.changes.hidden = true;
+      els.changes.innerHTML = '';
+      els.resultPane.classList.add('empty');
       updateAiBtn();
       return;
     }
 
+    if (state.autoOut) {
+      var d = detectInputLang(raw);
+      if (d && d !== state.lang) {
+        state.lang = d;
+        saveLang();
+        applyStaticTexts();
+      }
+    }
+
     var res = computeResult(raw);
     state.res = res;
-    state.outLang = res.lang;
-    renderHighlight(res);
-    renderCards(res.tones, false, res.lang);
-    els.emptyState.hidden = true;
-    els.cards.hidden = false;
-    els.hlCard.hidden = false;
-    renderLangNote(raw);
+    renderChanges(res, raw);
+    renderTones(res.tones, false);
+    els.resultPane.classList.remove('empty');
     updateAiBtn();
   }
 
   /* ───────── strength ───────── */
 
   function applyStrengthUi() {
-    var s = strengthList()[state.strength];
-    els.strengthNote.textContent = s.note;
-    els.segs.forEach(function (seg) {
-      var lvl = parseInt(seg.getAttribute('data-level'), 10);
-      seg.setAttribute('aria-checked', lvl === state.strength ? 'true' : 'false');
+    els.strengthBtns.forEach(function (btn) {
+      var lvl = parseInt(btn.getAttribute('data-level'), 10);
+      btn.setAttribute('aria-checked', lvl === state.strength ? 'true' : 'false');
     });
   }
   function selectStrength(level) {
@@ -409,25 +362,52 @@
     applyStrengthUi();
     render();
   }
-  els.segs.forEach(function (seg) {
-    seg.addEventListener('click', function () {
-      selectStrength(parseInt(seg.getAttribute('data-level'), 10));
+  els.strengthBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      selectStrength(parseInt(btn.getAttribute('data-level'), 10));
     });
-    seg.addEventListener('keydown', function (ev) {
+    btn.addEventListener('keydown', function (ev) {
       if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
       ev.preventDefault();
-      var cur = parseInt(seg.getAttribute('data-level'), 10);
+      var cur = parseInt(btn.getAttribute('data-level'), 10);
       var next = ev.key === 'ArrowRight' ? Math.min(2, cur + 1) : Math.max(0, cur - 1);
       selectStrength(next);
-      els.segs[next].focus();
+      els.strengthBtns[next].focus();
     });
   });
 
-  /* ───────── input & samples ───────── */
+  /* ───────── output language toggle ───────── */
+
+  function applyLangUi() {
+    els.langBtns.forEach(function (b) {
+      b.setAttribute('aria-checked', b.getAttribute('data-out') === state.lang ? 'true' : 'false');
+    });
+  }
+
+  function setOutLang(L) {
+    if (L !== 'ko' && L !== 'en') return;
+    state.autoOut = false;
+    if (L === state.lang) return;
+    state.lang = L;
+    saveLang();
+    applyStaticTexts();
+    render();
+  }
+
+  els.langBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () { setOutLang(btn.getAttribute('data-out')); });
+    btn.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+      ev.preventDefault();
+      setOutLang(state.lang === 'ko' ? 'en' : 'ko');
+    });
+  });
+
+  /* ───────── input · samples · clear ───────── */
 
   function onInput() {
     if (state.inputTimer) clearTimeout(state.inputTimer);
-    state.inputTimer = setTimeout(function () { state.inputTimer = null; render(); }, 110);
+    state.inputTimer = setTimeout(function () { state.inputTimer = null; render(); }, 90);
   }
   els.input.addEventListener('input', onInput);
   els.input.addEventListener('keydown', function (ev) {
@@ -441,77 +421,46 @@
   els.chips.forEach(function (chip) {
     chip.addEventListener('click', function () {
       var idx = parseInt(chip.getAttribute('data-sample'), 10);
-      var sample = sampleList()[idx];
-      if (!sample) return;
-      els.input.value = sample.text;
+      var text = SAMPLES[state.lang][idx];
+      if (!text) return;
+      els.input.value = text;
+      state.autoOut = true;
       render();
     });
   });
 
   els.clearBtn.addEventListener('click', function () {
     els.input.value = '';
+    state.autoOut = true;
     render();
     els.input.focus();
   });
 
-  /* ───────── language toggle ───────── */
+  /* ───────── static texts ───────── */
 
-  function applyUiLang() {
-    var L = state.lang;
-    var N = I18N[L];
-    document.documentElement.lang = L;
-    document.title = N.docTitle;
-    var md = document.querySelector('meta[name="description"]');
-    if (md) md.setAttribute('content', N.metaDesc);
+  function applyStaticTexts() {
+    var T = N();
+    document.documentElement.lang = state.lang;
+    document.title = 'Soften';
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) {
-      el.textContent = N[el.getAttribute('data-i18n')];
+      el.textContent = T[el.getAttribute('data-i18n')] || '';
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-html]'), function (el) {
-      el.innerHTML = N[el.getAttribute('data-i18n-html')];
+      el.innerHTML = T[el.getAttribute('data-i18n-html')] || '';
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-placeholder]'), function (el) {
-      el.setAttribute('placeholder', N[el.getAttribute('data-i18n-placeholder')]);
+      el.setAttribute('placeholder', T[el.getAttribute('data-i18n-placeholder')] || '');
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-aria]'), function (el) {
-      el.setAttribute('aria-label', N[el.getAttribute('data-i18n-aria')]);
+      el.setAttribute('aria-label', T[el.getAttribute('data-i18n-aria')] || '');
     });
-    els.langBtns.forEach(function (b) {
-      b.setAttribute('aria-checked', b.getAttribute('data-lang') === L ? 'true' : 'false');
-    });
-    var samples = sampleList();
     els.chips.forEach(function (chip, i) {
-      if (samples[i]) chip.textContent = samples[i].text;
+      chip.textContent = SAMPLES[state.lang][i] || '';
     });
+    applyLangUi();
     applyStrengthUi();
-    updateAiDot();
-    render();
-  }
-
-  function setLang(L) {
-    if (L !== 'ko' && L !== 'en') return;
-    if (L === state.lang) return;
-    var cur = els.input.value.trim();
-    var wasSample = sampleList().some(function (s) { return s.text.trim() === cur; });
-    state.lang = L;
-    saveLang();
-    var nextSamples = sampleList();
-    if (!cur || wasSample) els.input.value = nextSamples[0].text;
-    applyUiLang();
     updateAiBtn();
   }
-
-  els.langBtns.forEach(function (btn) {
-    btn.addEventListener('click', function () { setLang(btn.getAttribute('data-lang')); });
-    btn.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
-      ev.preventDefault();
-      setLang(state.lang === 'ko' ? 'en' : 'ko');
-    });
-  });
-
-  els.langNote.addEventListener('click', function (ev) {
-    if (ev.target && ev.target.id === 'langNoteBtn') setLang(state.lang === 'ko' ? 'en' : 'ko');
-  });
 
   /* ───────── settings (BYOK) ───────── */
 
@@ -525,14 +474,13 @@
     });
   }
   function openSettings() {
-    var N = I18N[state.lang];
     els.settingsPanel.hidden = false;
     els.settingsBtn.setAttribute('aria-expanded', 'true');
     setProviderUi(state.provider);
     els.modelInput.value = modelFor(state.provider);
     els.keyInput.value = state.key || '';
     els.modelInput.placeholder = DEFAULT_MODEL[state.provider];
-    els.settingsStatus.textContent = hasKey() ? N.savedKey : '';
+    els.settingsStatus.textContent = hasKey() ? N().savedKey : '';
     els.settingsStatus.className = 'settings-status';
   }
   function closeSettings() {
@@ -560,12 +508,12 @@
   });
 
   els.saveKeyBtn.addEventListener('click', function () {
-    var N = I18N[state.lang];
+    var T = N();
     var provider = activeProvider();
     var key = els.keyInput.value.trim();
     var model = els.modelInput.value.trim() || DEFAULT_MODEL[provider];
     if (!key) {
-      els.settingsStatus.textContent = N.needKey;
+      els.settingsStatus.textContent = T.needKey;
       els.settingsStatus.className = 'settings-status err';
       els.keyInput.focus();
       return;
@@ -574,25 +522,22 @@
     state.key = key;
     state.model = model;
     saveSettings();
-    updateAiDot();
     updateAiBtn();
-    els.settingsStatus.textContent = N.saved;
+    els.settingsStatus.textContent = T.saved;
     els.settingsStatus.className = 'settings-status';
   });
 
   els.deleteKeyBtn.addEventListener('click', function () {
-    var N = I18N[state.lang];
+    var T = N();
     state.key = '';
     state.model = '';
     saveSettings();
     els.keyInput.value = '';
     els.modelInput.value = DEFAULT_MODEL[state.provider];
-    updateAiDot();
     updateAiBtn();
-    state.aiTones = null;
     hideAiStatus();
-    if (state.res) renderCards(state.res.tones, false, state.res.lang);
-    els.settingsStatus.textContent = N.deleted;
+    if (state.res) renderTones(state.res.tones, false);
+    els.settingsStatus.textContent = T.deleted;
     els.settingsStatus.className = 'settings-status';
   });
 
@@ -606,7 +551,7 @@
     var guide = [
       '담백 직설: 짧고 간결하게. 사실과 할 일만 1~2문장.',
       '표준 비즈니스: 사실·영향·다음 행동을 균형 있게 2문장.',
-      '초완충 외교: 상대의 부담을 덜고 함께 풀어가는 표현으로 2~3문장.'
+      '완충 외교: 상대의 부담을 덜고 함께 풀어가는 표현으로 2~3문장.'
     ][strength];
     return [
       '당신은 한국 기업 환경의 비즈니스 커뮤니케이션 코치입니다.',
@@ -617,8 +562,9 @@
       '2) 원문의 인물이나 팀을 탓하는 표현을 쓰지 마세요. 필요하면 담당·과정·기준 중심으로만 표현하세요.',
       '3) 마크다운, 따옴표, 이모지 없이 보낼 수 있는 자연스러운 한국어 비즈니스 문장(습니다체)으로 쓰세요.',
       '4) 각 톤은 서로 문장이 겹치지 않게, 그 톤을 받는 사람에게 어울리게 쓰세요.',
+      '5) 원문이 영어여도 한국어로 쓰세요.',
       '',
-      '완충 강도: ' + SOFTEN.STRENGTHS[strength].name + ' — ' + guide,
+      '강도: ' + SOFTEN.STRENGTHS[strength].name + ' — ' + guide,
       '톤 정의:',
       '- exec: 임원/상사 보고용. 사실·영향·대안 중심. 누구 탓도 하지 않음. 2~3문장.',
       '- peer: 타부서/동료 협업용. 협조 요청과 다음 액션 중심. 상대 이름이 있으면 호칭으로 부름. 2~3문장.',
@@ -681,8 +627,8 @@
     var obj;
     try { obj = JSON.parse(s.slice(a, b + 1)); } catch (e) { throw new Error(M.format); }
     var out = {};
-    for (var i = 0; i < SOFTEN.TONES.length; i++) {
-      var id = SOFTEN.TONES[i].id;
+    for (var i = 0; i < TONE_IDS.length; i++) {
+      var id = TONE_IDS[i];
       var v = obj[id];
       if (typeof v !== 'string' || !v.trim()) throw new Error(M.missing);
       out[id] = v.trim();
@@ -766,7 +712,6 @@
     var p;
     if (provider === 'gemini') {
       p = callGemini(raw, strength, key, model, lang).catch(function (err) {
-        // 모델이 사라졌으면 널리 쓰이는 기본 모델로 한 번만 다시 시도
         if (err && err.status === 404 && model !== 'gemini-2.0-flash') {
           return callGemini(raw, strength, key, 'gemini-2.0-flash', lang);
         }
@@ -784,23 +729,21 @@
   els.aiBtn.addEventListener('click', function () {
     var raw = els.input.value.trim();
     if (!raw || !hasKey() || state.busy) return;
-    var promptLang = state.outLang === 'en' ? 'en' : 'ko';
-    var N = I18N[state.lang];
+    var outLang = state.lang;
+    var T = I18N[outLang];
     state.busy = true;
     updateAiBtn();
-    showAiStatus('', N.aiThinking(state.provider === 'gemini' ? 'Gemini' : 'OpenAI'));
-    callAi(raw, state.strength, promptLang).then(function (out) {
-      state.aiTones = out;
-      var lang = state.outLang === 'en' ? 'en' : 'ko';
-      var tones = toneList(lang).map(function (t) {
-        return { id: t.id, no: t.no, name: t.name, tag: t.tag, desc: t.desc, text: out[t.id] };
+    showAiStatus('', T.aiThinking(state.provider === 'gemini' ? 'Gemini' : 'OpenAI'));
+    callAi(raw, state.strength, outLang).then(function (out) {
+      var tones = TONE_IDS.map(function (id) {
+        return { id: id, name: T.tones[id], text: out[id] };
       });
-      renderCards(tones, true, lang);
-      showAiStatus('ok', N.aiOk, true);
+      renderTones(tones, true);
+      showAiStatus('ok', T.aiOk, true);
     }).catch(function (err) {
-      var msg = err && err.message ? err.message : (state.lang === 'en' ? 'Unknown error.' : '알 수 없는 오류');
-      showAiStatus('err', N.aiErr(msg));
-      if (state.res) renderCards(state.res.tones, false, state.res.lang);
+      var msg = err && err.message ? err.message : (outLang === 'en' ? 'Unknown error.' : '알 수 없는 오류');
+      showAiStatus('err', T.aiErr(msg));
+      if (state.res) renderTones(state.res.tones, false);
     }).then(function () {
       state.busy = false;
       updateAiBtn();
@@ -810,6 +753,7 @@
   /* ───────── init ───────── */
 
   loadState();
-  els.input.value = sampleList()[0].text;
-  applyUiLang();
+  els.resultPane.classList.add('empty');
+  applyStaticTexts();
+  render();
 })();
