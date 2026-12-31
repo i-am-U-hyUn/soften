@@ -198,7 +198,7 @@
       if (h.type === 'nuance') {
         var n = nuByPos[h.start + ':' + h.end];
         if (!n) return;
-        var to = n.to[0];
+        var to = n.ruleId === 'asap' && n.to.length > 1 ? n.to[1] : n.to[0];
         for (var i = 0; i < n.to.length; i++) {
           if (tonesText.indexOf(n.to[i]) >= 0) { to = n.to[i]; break; }
         }
