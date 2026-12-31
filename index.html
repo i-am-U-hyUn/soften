@@ -4,144 +4,124 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>SOFTEN — 비즈니스 완충 에디터</title>
-  <meta name="description" content="거칠게 던진 말을 그럴듯한 비즈니스 문장으로. 직격탄을 짚어 주고 임원·동료·고객사·1:1 피드백 네 가지 톤으로 완충해 드립니다.">
-  <meta name="theme-color" content="#FAF9F6">
+  <meta name="description" content="거칠게 던진 말을 그럴듯한 비즈니스 문장으로. 임원·동료·고객사·1:1 피드백 네 가지 톤으로 부드럽게 바꿔 드립니다.">
+  <meta name="theme-color" content="#F6F4EF">
   <meta name="color-scheme" content="light">
   <meta property="og:title" content="SOFTEN — 거칠게 던지고, 보내도 되는 말로">
   <meta property="og:description" content="머릿속에 떠오른 대로 적으면 네 가지 비즈니스 톤으로 부드럽게 돌려 말해 드립니다.">
   <meta property="og:type" content="website">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Noto+Serif+KR:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-  <link rel="stylesheet" href="css/style.css?v=1">
+  <link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
   <div class="page">
-    <header class="top">
-      <div class="brand" aria-label="SOFTEN">
-        <span class="brand-mark">SOFTEN</span>
-        <span class="brand-sub">BUSINESS TONE EDITOR</span>
+    <header class="masthead">
+      <a class="wordmark" href="#top">Soften<span class="wordmark-dot">.</span></a>
+      <div class="masthead-right">
+        <div class="lang-toggle" id="langToggle" role="radiogroup" aria-label="Language">
+          <button class="lang-btn" type="button" role="radio" data-lang="ko" aria-checked="true">KO</button>
+          <span class="lang-sep" aria-hidden="true">/</span>
+          <button class="lang-btn" type="button" role="radio" data-lang="en" aria-checked="false">EN</button>
+        </div>
+        <button class="settings-link" id="settingsBtn" type="button" aria-expanded="false" aria-controls="settingsPanel">
+          <span class="ai-dot" id="aiDot" aria-hidden="true" hidden></span>
+          <span data-i18n="settingsBtn">설정</span>
+        </button>
       </div>
-      <button class="settings-btn" id="settingsBtn" type="button" aria-expanded="false" aria-controls="settingsPanel">
-        <span class="ai-dot" id="aiDot" aria-hidden="true" hidden></span>
-        <span>설정</span>
-      </button>
     </header>
 
     <section class="settings" id="settingsPanel" aria-labelledby="settingsTitle" hidden>
       <div class="settings-head">
-        <div>
-          <span class="kicker">OPTIONAL — BYOK</span>
-          <h2 id="settingsTitle">심화 AI 변환 <span class="settings-opt">선택</span></h2>
-        </div>
-        <button class="text-btn" id="settingsClose" type="button">닫기</button>
+        <h2 id="settingsTitle" data-i18n-html="settingsTitleHtml">AI로 한 번 더 다듬기 <span class="opt">선택</span></h2>
+        <button class="quiet-link" id="settingsClose" type="button" data-i18n="settingsClose">닫기</button>
       </div>
-      <p class="settings-lede">기본 변환은 API 키 없이 브라우저에서 바로 동작합니다. 내 Gemini·OpenAI 키를 연결하면, 어떤 비문이나 복잡한 상황도 AI가 한 번 더 다듬어 줍니다.</p>
+      <p class="settings-lede" data-i18n="settingsLede">기본 변환은 브라우저 안에서 바로 동작합니다. 내 Gemini·OpenAI 키를 연결하면, 어려운 문장이나 복잡한 상황도 AI가 한 번 더 다듬어 줍니다.</p>
       <div class="settings-grid">
         <div class="field">
-          <span class="field-label" id="providerLabel">AI 제공자</span>
+          <span class="field-label" id="providerLabel" data-i18n="providerLabel">AI 제공자</span>
           <div class="provider-seg" role="radiogroup" aria-labelledby="providerLabel">
-            <button type="button" class="provider-btn" role="radio" data-provider="gemini" aria-checked="true">Google Gemini</button>
+            <button type="button" class="provider-btn" role="radio" data-provider="gemini" aria-checked="true">Gemini</button>
             <button type="button" class="provider-btn" role="radio" data-provider="openai" aria-checked="false">OpenAI</button>
           </div>
         </div>
         <div class="field">
-          <label class="field-label" for="modelInput">모델</label>
-          <input class="text-input" id="modelInput" type="text" spellcheck="false" autocomplete="off" placeholder="gemini-2.5-flash">
+          <label class="field-label" for="modelInput" data-i18n="modelLabel">모델</label>
+          <input class="line-input" id="modelInput" type="text" spellcheck="false" autocomplete="off" placeholder="gemini-2.5-flash">
         </div>
         <div class="field field-wide">
-          <label class="field-label" for="keyInput">API 키</label>
-          <input class="text-input" id="keyInput" type="password" spellcheck="false" autocomplete="off" placeholder="AIza… 또는 sk-…">
+          <label class="field-label" for="keyInput" data-i18n="keyLabel">API 키</label>
+          <input class="line-input" id="keyInput" type="password" spellcheck="false" autocomplete="off" placeholder="AIza… 또는 sk-…">
         </div>
       </div>
       <div class="settings-actions">
-        <button class="btn-primary" id="saveKeyBtn" type="button">저장</button>
-        <button class="btn-ghost" id="deleteKeyBtn" type="button">키 삭제</button>
+        <button class="accent-link" id="saveKeyBtn" type="button" data-i18n="saveKey">저장</button>
+        <button class="quiet-link" id="deleteKeyBtn" type="button" data-i18n="deleteKey">키 삭제</button>
         <span class="settings-status" id="settingsStatus" role="status" aria-live="polite"></span>
       </div>
-      <p class="settings-note">키는 이 브라우저(<code>localStorage</code>)에만 저장되고 서버로 보내지 않아요. <strong>‘AI로 더 다듬기’</strong>를 누를 때만 입력한 문장과 함께 선택한 AI 제공자에게 전송됩니다. 공용 기기에서는 키를 저장하지 마세요.</p>
+      <p class="settings-note" data-i18n-html="settingsNoteHtml">키는 이 브라우저(<code>localStorage</code>)에만 저장되고 서버로 보내지 않아요. <strong>‘AI로 더 다듬기’</strong>를 누를 때만 입력한 문장과 함께 선택한 AI 제공자에게 전송됩니다. 공용 기기에서는 키를 저장하지 마세요.</p>
     </section>
 
-    <main class="layout">
-      <section class="left" aria-label="원문 입력">
-        <div class="hero">
-          <span class="kicker">NO. 01 — SAY IT RAW</span>
-          <h1>거칠게 던지고,<br>보내도 되는 말로.</h1>
-          <p class="lede">어순이 뒤섞여도, 반말이어도 괜찮아요. 머릿속에 떠오른 그대로 적으면 네 가지 비즈니스 톤으로 완충해 드립니다.</p>
-        </div>
+    <main id="top">
+      <section class="intro">
+        <h1 data-i18n-html="heroH1Html">거칠게 던지고,<br>보내도 되는 말로.</h1>
+        <p class="lede" data-i18n="lede">어순이 뒤섞여도, 반말이어도 괜찮아요. 머릿속에 떠오른 그대로 적으면 네 가지 톤으로 완충해 드립니다.</p>
+      </section>
 
-        <div class="editor">
-          <div class="field-head">
-            <label for="rawInput">RAW</label>
-            <span id="charCount">0자</span>
-          </div>
-          <textarea id="rawInput" rows="4" placeholder="예: A가 늦게 줘서 다 망함" spellcheck="false" autocapitalize="off" enterkeyhint="done"></textarea>
-          <div class="field-foot">
-            <span class="hint">편하게 던진 말 그대로 · Ctrl/⌘ + Enter로 정리</span>
-            <button class="text-btn" id="clearBtn" type="button">지우기</button>
-          </div>
+      <section class="compose">
+        <label class="visually-hidden" id="rawLabel" for="rawInput" data-i18n="rawAria">거친 문장 입력</label>
+        <textarea id="rawInput" rows="3" placeholder="예: A가 늦게 줘서 다 망함" data-i18n-placeholder="placeholder" spellcheck="false" autocapitalize="off" enterkeyhint="done"></textarea>
+        <div class="compose-foot">
+          <span class="hint" data-i18n="hint">떠오른 그대로 · Ctrl/⌘ + Enter로 정리</span>
+          <button class="quiet-link" id="clearBtn" type="button" data-i18n="clear">지우기</button>
         </div>
-
-        <div class="samples" role="group" aria-label="예시 문장">
-          <span class="micro">TRY</span>
+        <div class="samples" role="group" aria-label="예시 문장" data-i18n-aria="samplesAria">
           <button class="chip" type="button" data-sample="0">A가 늦게 줘서 다 망함</button>
           <button class="chip" type="button" data-sample="1">숫자 틀림 다시 해와</button>
           <button class="chip" type="button" data-sample="2">이거 너무 비싸 돈아까움</button>
           <button class="chip" type="button" data-sample="3">아이디어 별론데 그냥 하지 말자</button>
         </div>
-
-        <section class="hl-card" id="hlCard" aria-label="직격탄 감지" hidden>
-          <div class="section-head">
-            <span class="kicker">직격탄 감지</span>
-            <span class="hl-count" id="hlCount"></span>
-          </div>
-          <p class="hl-text" id="hlText"></p>
-          <div class="hl-legend" id="hlLegend"></div>
-          <p class="hl-msg" id="hlMsg"></p>
-          <p class="hl-analysis" id="hlAnalysis"></p>
-        </section>
-
-        <section class="strength" aria-label="완충 강도">
-          <div class="field-head">
-            <span id="strengthLabel">완충 강도</span>
-            <span class="strength-now" id="strengthNow">표준 비즈니스</span>
-          </div>
-          <div class="strength-track" role="radiogroup" aria-labelledby="strengthLabel">
-            <button class="seg" type="button" role="radio" data-level="0" aria-checked="false">담백 직설</button>
-            <button class="seg" type="button" role="radio" data-level="1" aria-checked="true">표준 비즈니스</button>
-            <button class="seg" type="button" role="radio" data-level="2" aria-checked="false">초완충 외교</button>
-          </div>
-          <p class="strength-note" id="strengthNote">사실과 다음 행동을 균형 있게 담습니다.</p>
-        </section>
       </section>
 
-      <section class="right" aria-label="변환 결과">
-        <div class="results-head">
-          <div>
-            <span class="kicker">NO. 02 — READY TO SEND</span>
-            <h2>보낼 수 있는 문장</h2>
-          </div>
-          <div class="results-tools">
-            <button class="ai-btn" id="aiBtn" type="button" hidden>AI로 더 다듬기</button>
-          </div>
+      <p class="lang-note" id="langNote" role="status" aria-live="polite" hidden></p>
+
+      <section class="hl" id="hlCard" aria-label="직격탄 감지" data-i18n-aria="hlAria" hidden>
+        <p class="hl-text" id="hlText"></p>
+        <p class="hl-memo" id="hlMemo"></p>
+        <p class="hl-analysis" id="hlAnalysis"></p>
+      </section>
+
+      <section class="strength" aria-labelledby="strengthLabel">
+        <span class="field-label" id="strengthLabel" data-i18n="strengthLabel">완충 강도</span>
+        <div class="strength-tabs" role="radiogroup" aria-labelledby="strengthLabel">
+          <button class="seg" type="button" role="radio" data-level="0" aria-checked="false" data-i18n="seg0">담백</button>
+          <button class="seg" type="button" role="radio" data-level="1" aria-checked="true" data-i18n="seg1">표준</button>
+          <button class="seg" type="button" role="radio" data-level="2" aria-checked="false" data-i18n="seg2">완충</button>
         </div>
-        <div class="ai-status" id="aiStatus" role="status" aria-live="polite" hidden></div>
-
-        <div class="empty" id="emptyState" hidden>
-          <p class="empty-kicker">READY</p>
-          <p>왼쪽에 거친 문장을 적으면<br>여기에 네 가지 톤의 문장이 나타납니다.</p>
-        </div>
-
-        <div class="cards" id="toneCards"></div>
-
-        <p class="results-foot">룰 기반 변환은 이 브라우저 안에서만 이뤄지고, 적은 내용은 어디에도 저장·전송되지 않아요.</p>
+        <p class="strength-note" id="strengthNote">사실과 다음 행동을 균형 있게 담습니다.</p>
       </section>
     </main>
 
-    <footer class="foot">
-      <span class="foot-brand">SOFTEN</span>
-      <span>거친 말은 놔두고, 사실은 남기고, 관계는 지키는 비즈니스 문장 편집기.</span>
-      <span class="foot-mono">LOCAL-FIRST · NO KEY REQUIRED</span>
+    <section class="results" aria-label="변환 결과" data-i18n-aria="resultsAria">
+      <div class="results-head">
+        <h2 data-i18n="resultsH2">보낼 수 있는 문장</h2>
+        <button class="accent-link ai-btn" id="aiBtn" type="button" hidden>AI로 더 다듬기</button>
+      </div>
+      <div class="ai-status" id="aiStatus" role="status" aria-live="polite" hidden></div>
+      <div class="empty" id="emptyState" hidden>
+        <p data-i18n-html="emptyHtml">위에 거친 문장을 적으면<br>여기에 네 가지 톤의 문장이 나타납니다.</p>
+      </div>
+      <div class="lines" id="toneCards" hidden></div>
+      <p class="results-foot" data-i18n="resultsFoot">룰 기반 변환은 이 브라우저 안에서만 이뤄지고, 적은 내용은 어디에도 저장·전송되지 않아요.</p>
+    </section>
+
+    <footer class="colophon">
+      <span class="colophon-brand">Soften</span>
+      <span data-i18n="footText">거친 말은 놔두고, 사실은 남기고, 관계는 지키는 비즈니스 문장 편집기.</span>
     </footer>
   </div>
 
@@ -149,7 +129,7 @@
     <p style="padding:24px;font-family:sans-serif">이 도구는 자바스크립트가 필요합니다.</p>
   </noscript>
 
-  <script src="js/engine.js?v=1"></script>
-  <script src="js/app.js?v=1"></script>
+  <script src="js/engine.js?v=2"></script>
+  <script src="js/app.js?v=2"></script>
 </body>
 </html>

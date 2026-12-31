@@ -673,14 +673,923 @@
     return { empty: false, analysis: a, highlights: hl, counts: counts, tones: tones };
   }
 
+  /* ══════════════════════════════════════════════════════════════════
+   * ENGLISH — idiomatic global business English engine
+   * + inclusive / cultural nuance detection
+   * ══════════════════════════════════════════════════════════════════ */
+
+  var EN_TONES = [
+    { id: 'exec',     no: '01', name: 'Executive / Manager Update', tag: 'EXEC',   desc: 'Facts · impact · next step, blameless' },
+    { id: 'peer',     no: '02', name: 'Cross-Team / Peer Collab',   tag: 'PEER',   desc: 'Collaborative ask · clear action' },
+    { id: 'client',   no: '03', name: 'Client / External Email',    tag: 'CLIENT', desc: 'Polite · accountable · formal' },
+    { id: 'feedback', no: '04', name: '1:1 Feedback',               tag: '1:1',    desc: 'Process-focused, not person-focused' }
+  ];
+
+  var EN_STRENGTHS = [
+    { id: 0, name: 'Direct',     note: 'Straight to the point — just the facts and the ask, kept short.' },
+    { id: 1, name: 'Standard',   note: 'Balances the facts and the next step in plain business English.' },
+    { id: 2, name: 'Diplomatic', note: 'Eases the other side’s load and frames it as solving it together.' }
+  ];
+
+  var EN_SAMPLES = [
+    { text: 'A sent it late and ruined everything', hint: 'Blame shifting / delay' },
+    { text: 'Wrong numbers, redo this', hint: 'Revision / error' },
+    { text: 'This is way too expensive, waste of money', hint: 'Pricing / budget pushback' },
+    { text: "Bad idea, let's just scrap it", hint: 'Rejection / disagreement' }
+  ];
+
+  var EN_CAT_LABEL = {
+    delay: 'Delay', notsent: 'Not delivered', error: 'Error', missing: 'Missing items', cost: 'Cost',
+    reject: 'Pushing back', quality: 'Quality', change: 'Revision', deadline: 'Deadline',
+    request: 'Request', praise: 'Positive feedback', general: 'General'
+  };
+
+  var EN_HL_TYPES = {
+    blame:    { label: 'Calling out',        note: 'Names or points at a person or team' },
+    judgment: { label: 'Judgment / emotion', note: 'Absolute or emotionally charged wording' },
+    command:  { label: 'Command tone',       note: 'Reads like an order' },
+    nuance:   { label: 'Nuance',             note: 'Wording that can feel dated or non-inclusive in a global setting' }
+  };
+
+  var EN_TEXT = {
+    hlCount: function (n) { return n ? (n + (n === 1 ? ' phrase' : ' phrases')) : 'none'; },
+    hlNone: 'none',
+    hlMsg: 'Highlighted wording can land as blame, pressure, or a dated idiom. The versions below keep the facts and switch to neutral, inclusive phrasing.',
+    hlNuanceOnly: 'No blame or pressure here — just a few global-nuance tweaks worth making below.',
+    hlCalm: 'Nothing sharp stands out. This reads plainly enough to send as is.',
+    aPrefix: 'Read as — ',
+    aWho: 'Target ',
+    aIssue: 'Issue ',
+    aImpact: 'Impact ',
+    aUrgent: 'Urgent timeline',
+    aNone: 'No key signals found'
+  };
+
+  var KO_TEXT = {
+    hlCount: function (n) { return n ? (n + '개 표현') : '없음'; },
+    hlNone: '없음',
+    hlMsg: '표시한 부분이 상대를 방어적으로 만들 수 있어요. 아래 문장에서는 사실만 남기고 표현을 부드럽게 바꿨어요.',
+    hlNuanceOnly: '직격탄 표현은 눈에 띄지 않아요.',
+    hlCalm: '직격탄 표현은 눈에 띄지 않아요. 그대로 보내도 괜찮은 담백한 문장이에요.',
+    aPrefix: '읽어낸 것 — ',
+    aWho: '대상 ',
+    aIssue: '이슈 ',
+    aImpact: '영향 ',
+    aUrgent: '급한 일정',
+    aNone: '핵심 키워드 없음'
+  };
+
+  /* ───────────── English nouns / names / nuance dictionary ───────────── */
+
+  var EN_NAMES = ['john','sarah','mike','michael','david','emily','alex','chris','kevin','jane','tom','emma','daniel','rachel','james','jason','amy','lisa','paul','anna','hannah','sam','ben','nick','kate','jake','lucy','ryan','eric','brian','tim','steve','karen','maria','robert','jessica','ashley','sophie','mia','noah','liam','olivia','ethan','grace','henry','leo','chloe','zoe','yuna','minjun','minji','jiho','seojin','haeun','doyun','jennifer','matthew','andrew','josh','joshua','megan','nina','oliver','lucas','kai','bob','dan','eva'];
+
+  var EN_NOT_NAMES = ['he','she','they','we','you','it','this','that','these','those','the','a','an','i','but','and','so','if','when','my','our','your','their','his','her','please','why','what','how','who','where','has','have','had','was','were','is','are','do','does','did','can','could','will','would','should','not','no','yes','also','still','just','last','next','one','every','some','all','most','more','less','then','there','here','now','today','yesterday','tomorrow','ok','okay','hi','hello','hey','dear','thanks','thank','best','regards','moreover','however','finally','first','second','after','before','since','while','because','although','though','unfortunately','basically','actually','honestly','seriously','again','another','other','each','any','many','much','few','both','either','neither','such','own','same','only','very','too','really','quite','pretty','rather','almost','enough','already','always','never','often','sometimes','usually','maybe','perhaps','probably','possibly','certainly','definitely','absolutely','totally','completely','wrong','bad','late','this','that','everyone','team','guys','merry','happy','sorry','quick','quickly'];
+
+  var EN_OBJ_MAP = {
+    report: 'report', reports: 'report', number: 'numbers', numbers: 'numbers', data: 'data', file: 'file', files: 'file',
+    doc: 'doc', docs: 'doc', document: 'document', documents: 'document', deck: 'deck', decks: 'deck', slide: 'slide', slides: 'slides',
+    spreadsheet: 'spreadsheet', excel: 'spreadsheet', email: 'email', emails: 'email', mail: 'email', draft: 'draft', design: 'design', designs: 'design',
+    mockup: 'mockup', mockups: 'mockup', code: 'code', page: 'page', pages: 'page', proposal: 'proposal', proposals: 'proposal',
+    pitch: 'pitch', idea: 'idea', quote: 'quote', quotes: 'quote', estimate: 'estimate', invoice: 'invoice', schedule: 'schedule', timeline: 'timeline',
+    presentation: 'presentation', meeting: 'meeting', contract: 'contract', receipt: 'receipt', spec: 'spec', specs: 'spec',
+    translation: 'translation', image: 'image', images: 'image', video: 'video', logo: 'logo', chart: 'chart', graph: 'graph', plan: 'plan',
+    roadmap: 'roadmap', summary: 'summary', notes: 'notes', brief: 'brief', content: 'content', banner: 'banner', thumbnail: 'thumbnail',
+    forecast: 'forecast', script: 'script', attachment: 'attachment', attachments: 'attachment', form: 'form', survey: 'survey', listing: 'listing',
+    checklist: 'checklist', playbook: 'playbook', briefs: 'brief', mockups: 'mockup', build: 'build', builds: 'build',
+    deploy: 'deploy', deployments: 'deployment', deployment: 'deployment', release: 'release', migration: 'migration', campaign: 'campaign', rollout: 'rollout'
+  };
+  var EN_OBJ_RE = new RegExp('\\b(' + Object.keys(EN_OBJ_MAP).sort(function (a, b) { return b.length - a.length; }).join('|') + ')\\b', 'gi');
+
+  var KO_OBJ_EN = {
+    '보고서': 'report', '숫자': 'numbers', '수치': 'numbers', '자료': 'file', '데이터': 'data', '기획서': 'proposal', '기획안': 'proposal',
+    '결과물': 'deliverable', '결과': 'results', '아이디어': 'idea', '예산': 'proposal', '견적': 'quote', '일정': 'schedule', '스케줄': 'schedule',
+    '발표': 'presentation', '초안': 'draft', '메일': 'email', '문서': 'document', '코드': 'code', '디자인': 'design', '시안': 'mockup',
+    'ppt': 'deck', '피피티': 'deck', '엑셀': 'spreadsheet', '이미지': 'image', '사진': 'photo', '영상': 'video', '로고': 'logo',
+    '계약서': 'contract', '페이지': 'page', '상세페이지': 'product page', '상세 페이지': 'product page', '차트': 'chart', '그래프': 'graph',
+    '파일': 'file', '회의실': 'meeting room', '예약': 'booking', '회의': 'meeting', '미팅': 'meeting', '발송': 'send-out',
+    '제출': 'submission', '승인': 'approval', '결재': 'approval', '정산': 'settlement', '청구': 'invoice', '계약': 'contract',
+    '안내문': 'notice', '공지': 'notice', '슬라이드': 'slides', '리포트': 'report', '자료집': 'handbook', '번역': 'translation',
+    '리뷰': 'review', '기획': 'plan', '명세서': 'spec', '증빙': 'supporting documents', '영수증': 'receipt'
+  };
+
+  var KO_WHO_TEAM = {
+    '영업팀': 'the Sales team', '개발팀': 'the Engineering team', '마케팅팀': 'the Marketing team', '디자인팀': 'the Design team',
+    '기획팀': 'the Planning team', '재무팀': 'the Finance team', '인사팀': 'the HR team', '운영팀': 'the Operations team',
+    '고객사': 'the client', '클라이언트': 'the client', '바이어': 'the buyer', '고객': 'the client'
+  };
+  var KO_WHO_ROLE = {
+    '팀장': 'the team lead', '과장': 'the manager', '대리': 'the associate', '부장': 'the director', '차장': 'the deputy manager',
+    '매니저': 'the manager', '리더': 'the team lead', '선임': 'the senior lead', '실장': 'the head of the team',
+    '본부장': 'the division head', '사장': 'the CEO', '대표': 'the CEO'
+  };
+  var KO_IMPACT_EN = {
+    '일정 차질': 'a timeline slip', '일정 지연': 'a delay', '고객 대응 이슈': 'a customer-facing issue',
+    '재작업': 'rework', '비용 손실': 'a financial loss', '운영 이슈': 'an operational issue',
+    '업무 지연': 'a delay', '예산 부담': 'budget pressure', '일정 부담': 'extra planning',
+    '품질 저하': 'a quality gap', '추가 작업': 'follow-up work'
+  };
+
+  /* ───────────── Inclusive / cultural nuance rules ───────────── */
+
+  var NUANCE_RULES = [
+    { id: 'holiday', re: /\b(?:merry|happy)\s+(?:christmas|xmas)\b/gi,
+      to: ['Happy Holidays', "Season's Greetings"],
+      why: { ko: '특정 종교를 가정하지 않는 인사말', en: 'Religion-neutral greeting for a global audience' },
+      tag: { ko: '종교 중립 인사', en: 'religion-neutral greeting' } },
+    { id: 'guys', re: /\b(?:(?:hey|hi|hello|ok(?:ay)?|alright)[,\s]+)?(?:you\s+)?guys\b/gi,
+      to: ['everyone', 'team', 'folks'],
+      why: { ko: '성별을 가정하지 않는 호칭', en: 'Gender-neutral way to address a group' },
+      tag: { ko: '성별 중립 호칭', en: 'gender-neutral wording' } },
+    { id: 'manpower', re: /\bmanpower\b/gi,
+      to: ['headcount', 'staffing', 'bandwidth'],
+      why: { ko: '성별 중립적인 인력 표현', en: 'Gender-neutral term for people and capacity' },
+      tag: { ko: '성별 중립 표현', en: 'gender-neutral wording' } },
+    { id: 'chair', re: /\b(?:chairman|chairwoman)\b/gi,
+      to: ['chair', 'chairperson'],
+      why: { ko: '성별 중립 직함', en: 'Gender-neutral title' },
+      tag: { ko: '성별 중립 직함', en: 'gender-neutral title' } },
+    { id: 'blocklist', re: /\b(black|white)list(?:ed|ing|s)?\b/gi,
+      to: function (m) { return /^black/i.test(m) ? ['blocklist'] : ['allowlist']; },
+      why: { ko: '포용적인 기술 용어', en: 'Inclusive terminology widely adopted in tech' },
+      tag: { ko: '포용 용어', en: 'inclusive terminology' } },
+    { id: 'masterbranch', re: /\bmaster\s+branch\b/gi,
+      to: ['main branch'],
+      why: { ko: '포용적인 브랜치 이름', en: 'Inclusive branch name' },
+      tag: { ko: '포용 용어', en: 'inclusive terminology' } },
+    { id: 'masterslave', re: /\bmaster\s*[-\/]\s*slave\b|\bslave\b|\bmaster\b/gi,
+      to: function (m) {
+        if (/master\s*[-\/]\s*slave/i.test(m)) return ['primary / replica'];
+        if (/slave/i.test(m)) return ['replica'];
+        return ['primary'];
+      },
+      why: { ko: '포용적인 기술 용어 (시스템·DB에서 권장)', en: 'Inclusive tech terminology recommended for systems and databases' },
+      tag: { ko: '포용 용어', en: 'inclusive terminology' } },
+    { id: 'sanity', re: /\bsanity[\s-]?check(?:s|ing)?\b/gi,
+      to: ['quick review', 'gut check'],
+      why: { ko: '정신건강 관련 표현을 피한 용어', en: 'Avoids mental-health-related language' },
+      tag: { ko: '정신건강 배려 표현', en: 'mental-health-friendly wording' } },
+    { id: 'blindspot', re: /\bblind[\s-]?spots?\b/gi,
+      to: ['gap', 'missed area'],
+      why: { ko: '장애 관련 표현을 피한 용어', en: 'Avoids disability-related language' },
+      tag: { ko: '장애 배려 표현', en: 'disability-friendly wording' } },
+    { id: 'asap', re: /\b(?:asap|as soon as possible|urgently|immediately|right now|right away)\b/gi,
+      to: ['when you have a moment', 'by EOD if feasible'],
+      why: { ko: '압박을 낮추면서 기한은 분명하게 남기는 표현', en: 'Keeps the deadline clear without the pressure' },
+      tag: { ko: '부드러운 기한 표현', en: 'softer deadline phrasing' } },
+    { id: 'must', re: /\byou\s+(?:must|need to|have to|should|got to)\b/gi,
+      to: ['could we', 'please consider'],
+      why: { ko: '지시를 협업 요청으로 바꾸는 표현', en: 'Turns a directive into a collaborative ask' },
+      tag: { ko: '부드러운 요청 표현', en: 'softer directive' } },
+    { id: 'bother', re: /\b(?:sorry to bother you|sorry to bother|apologies for bothering you|sorry for bothering you|just checking in|sorry for the trouble)\b/gi,
+      to: ['following up on this', 'a quick follow-up'],
+      why: { ko: '저자세 표현을 덜어낸 프로페셔널한 후속 연락', en: 'Drops the over-apologetic framing for a confident follow-up' },
+      tag: { ko: '자신감 있는 후속 표현', en: 'confident follow-up' } },
+    { id: 'noproblem', re: /\bno problem\b/gi,
+      to: ['happy to help', 'glad to support'],
+      why: { ko: '고객·임원에게 더 프로페셔널한 응답', en: 'Reads more professional with clients and executives' },
+      tag: { ko: '프로페셔널 응대 표현', en: 'professional service phrasing' } },
+    { id: 'heshe', re: /\b(?:he or she|his or her|him or her|s\/he)\b/gi,
+      to: ['they', 'their'],
+      why: { ko: '단수 they는 표준 포용 영어', en: 'Singular “they” is standard inclusive English' },
+      tag: { ko: '성별 중립 표현', en: 'gender-neutral wording' } },
+    { id: 'crazy', re: /\b(?:crazy|insane|nuts|psycho)\b/gi,
+      to: ['unexpected', 'intense', 'a lot'],
+      why: { ko: '정신건강 관련 낙인을 피한 표현', en: 'Avoids stigmatizing mental-health language' },
+      tag: { ko: '정신건강 배려 표현', en: 'mental-health-friendly wording' } },
+    { id: 'tonedeaf', re: /\btone[\s-]?deaf\b/gi,
+      to: ['out of step', 'off the mark'],
+      why: { ko: '장애 관련 표현을 피한 용어', en: 'Avoids disability-related language' },
+      tag: { ko: '장애 배려 표현', en: 'disability-friendly wording' } },
+    { id: 'deafears', re: /\b(?:fall(?:s|ing)?|fell)\s+on\s+deaf\s+ears\b/gi,
+      to: ["isn't landing", "isn't connecting"],
+      why: { ko: '장애 관련 표현을 피한 용어', en: 'Avoids disability-related language' },
+      tag: { ko: '장애 배려 표현', en: 'disability-friendly wording' } },
+    { id: 'aggressive', re: /\b(?:aggressive|unrealistic)\s+(?:deadline|timeline|schedule|target)\b/gi,
+      to: ['ambitious timeline', 'stretch timeline'],
+      why: { ko: '압박 대신 건설적으로 표현', en: 'Frames an ambitious target constructively' },
+      tag: { ko: '건설적 표현', en: 'constructive framing' } },
+    { id: 'grandfathered', re: /\bgrandfathered\b/gi,
+      to: ['legacy', 'existing'],
+      why: { ko: '역사적으로 배제적 뉘앙스가 있는 용어', en: 'Historic term with exclusionary roots' },
+      tag: { ko: '포용 용어', en: 'inclusive terminology' } }
+  ];
+
+  function collectNuances(text) {
+    var all = [];
+    NUANCE_RULES.forEach(function (rule) {
+      var re = new RegExp(rule.re.source, rule.re.flags);
+      var m;
+      while ((m = re.exec(text)) !== null) {
+        if (m[0].length === 0) { re.lastIndex++; continue; }
+        var to = typeof rule.to === 'function' ? rule.to(m[0]) : rule.to;
+        all.push({ start: m.index, end: m.index + m[0].length, type: 'nuance', text: m[0], ruleId: rule.id, to: to, why: rule.why, tag: rule.tag });
+      }
+    });
+    all.sort(function (a, b) {
+      if (a.start !== b.start) return a.start - b.start;
+      var la = a.end - a.start, lb = b.end - b.start;
+      if (la !== lb) return lb - la;
+      return 0;
+    });
+    var out = [], lastEnd = -1;
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].start < lastEnd) continue;
+      out.push(all[i]);
+      lastEnd = all[i].end;
+    }
+    return out;
+  }
+
+  /* ───────────── English highlight rules ───────────── */
+
+  var EN_BLAME_VERBS = '(?:sent|gave|said|told|did|made|is|was|has|had|forgot|missed|ruined|messed|dropped|lost|broke|delayed|screwed|failed|hasn\'?t|haven\'?t|didn\'?t|won\'?t|keeps?|always|never|still|should|needs?|forgets?|sends?|gives?|makes?|breaks?)';
+
+  var EN_JUDGMENT = ['ruined','ruin','ruins','wrong','bad','worse','worst','terrible','awful','horrible','useless','pointless','wasted','waste','hate','hated','stupid','dumb','ridiculous','insane','crazy','late','failed','fail','fails','failure','mess','messy','messed','garbage','trash','sloppy','lazy','careless','incompetent','pathetic','joke','disaster','nightmare','sucks','crap','embarrassing','unacceptable','amateur','mediocre','poor','broken','never','always','totally','completely','obviously','expensive','overpriced','ripoff','scam','nonsense','absurd','annoying','frustrating','disappointed','disappointing','underwhelming','weak','chaos','way too','too expensive','waste of money','waste of time','messed up','not worth','no point','rip-off','rip off','a joke','not good','not great'];  
+
+  var EN_COMMAND = ['redo this','redo it','redo','fix it','fix this','fix now','do it again','do it now','do this again','change it','change this','scrap it','scrap this','scrap that','drop it','kill it','send it now','send it again','resend it','resend','rewrite','remake','start over','stop','hurry up','hurry','just do it','get it done','make it quick',"don't",'do not',"why haven't you","why didn't you",'i need you to','i want you to','give me','tell me'];
+
+  function altRe(words, flags) {
+    var sorted = words.slice().sort(function (a, b) { return b.length - a.length; });
+    return new RegExp('\\b(?:' + sorted.map(function (w) { return escapeReg(w); }).join('|') + ')\\b', flags);
+  }
+
+  var EN_HL_RES = [];
+  (function buildEnHlRes() {
+    // blame
+    EN_HL_RES.push({ type: 'blame', re: new RegExp('(?:^|[^A-Za-z0-9\'’])([A-HJ-Z])(?:\'s)?(?=\\s+' + EN_BLAME_VERBS + '\\b)', 'g'), group: 1 });
+    EN_HL_RES.push({ type: 'blame', re: /(?:^|[^A-Za-z0-9'’])([A-HJ-Z])'s\b/g, group: 1 });
+    EN_HL_RES.push({ type: 'blame', re: new RegExp('\\b(?:' + EN_NAMES.join('|') + ')(?:\'s)?\\b', 'gi') });
+    EN_HL_RES.push({ type: 'blame', re: /\b(?:Mr|Ms|Mrs|Dr)\.?\s+[A-Z][a-z]+\b/g });
+    EN_HL_RES.push({ type: 'blame', re: /\b[A-Za-z]+\s+team\b/gi });
+    EN_HL_RES.push({ type: 'blame', re: /\byour\s+(?:side|end)\b/gi });
+    EN_HL_RES.push({ type: 'blame', re: /\b(?:my|the)\s+(?:boss|manager|lead|team lead|client|customer|vendor|supplier|designer|developer|devs?|intern|new hire)\b/gi });
+    EN_HL_RES.push({ type: 'blame', re: /\b(?:they|them|their|theirs)\b/gi });
+    EN_HL_RES.push({ type: 'blame', re: /\b(?:he|him|his|she|her|hers)\b/gi });
+    EN_HL_RES.push({ type: 'blame', re: /\byou\s+(?:never|always|still|didn'?t|did not|won'?t|haven'?t|keep|kept|forgot|ruined|messed|broke|lost|dropped|failed)\b/gi });
+    EN_HL_RES.push({ type: 'blame', re: /\byour\s+(?:team|fault|mistake|mess|delay|error|work|report|file|design|code|numbers|deck|draft|deliverable|deadline|job)\b/gi });
+    // command
+    EN_COMMAND.forEach(function (w) { EN_HL_RES.push({ type: 'command', re: new RegExp('\\b' + escapeReg(w) + '\\b', 'gi') }); });
+    // judgment
+    EN_HL_RES.push({ type: 'judgment', re: altRe(EN_JUDGMENT, 'gi') });
+  })();
+
+  var TYPE_PRIORITY_EN = { blame: 0, command: 1, nuance: 2, judgment: 3 };
+
+  function findHighlightsEn(text) {
+    if (!text) return [];
+    var all = [];
+    EN_HL_RES.forEach(function (rule) {
+      var re = new RegExp(rule.re.source, rule.re.flags);
+      var m;
+      while ((m = re.exec(text)) !== null) {
+        if (m[0].length === 0) { re.lastIndex++; continue; }
+        var start = m.index;
+        var full = m[0];
+        if (rule.group) {
+          var g = m[rule.group];
+          var off = full.indexOf(g);
+          if (off < 0) continue;
+          start = m.index + off;
+          full = g;
+        }
+        all.push({ start: start, end: start + full.length, type: rule.type });
+      }
+    });
+    collectNuances(text).forEach(function (n) {
+      all.push({ start: n.start, end: n.end, type: 'nuance' });
+    });
+    all.sort(function (a, b) {
+      if (a.start !== b.start) return a.start - b.start;
+      var la = a.end - a.start, lb = b.end - b.start;
+      if (la !== lb) return lb - la;
+      return TYPE_PRIORITY_EN[a.type] - TYPE_PRIORITY_EN[b.type];
+    });
+    var picked = [], lastEnd = -1;
+    for (var i = 0; i < all.length; i++) {
+      var h = all[i];
+      if (h.start < lastEnd) continue;
+      picked.push(h);
+      lastEnd = h.end;
+    }
+    return picked;
+  }
+
+  /* ───────────── English analysis ───────────── */
+
+  function extractWhoEn(text) {
+    var m;
+    // 1) single-letter name ("A sent it late", "A's report")
+    m = text.match(new RegExp('(?:^|[^A-Za-z0-9\'’])([A-HJ-Z])(?:\'s)?\\s+' + EN_BLAME_VERBS + '\\b'));
+    if (m) return { who: m[1], whoKind: 'person', target: m[1] };
+    m = text.match(/(?:^|[^A-Za-z0-9'’])([A-HJ-Z])'s\b/);
+    if (m) return { who: m[1], whoKind: 'person', target: m[1] };
+    // 2) known first names (any case)
+    m = text.match(new RegExp('\\b(' + EN_NAMES.join('|') + ')\\b', 'i'));
+    if (m) {
+      var nm = m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase();
+      return { who: nm, whoKind: 'person', target: nm };
+    }
+    // 3) Mr./Ms. + Name
+    m = text.match(/\b((?:Mr|Ms|Mrs|Dr)\.?\s+[A-Z][a-z]+)\b/);
+    if (m) return { who: m[1], whoKind: 'person', target: m[1] };
+    // 4) sentence-start capitalised name + blame verb
+    m = text.match(new RegExp('^([A-Z][a-z]{1,14})\\s+' + EN_BLAME_VERBS + '\\b'));
+    if (m && EN_NOT_NAMES.indexOf(m[1].toLowerCase()) < 0) return { who: m[1], whoKind: 'person', target: m[1] };
+    // 5) team
+    m = text.match(/\byour team\b/i);
+    if (m) return { who: 'your team', whoKind: 'team', target: 'your team' };
+    m = text.match(/\bthe\s+([A-Za-z]+)\s+team\b/i);
+    if (m) { var t1 = 'the ' + m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() + ' team'; return { who: t1, whoKind: 'team', target: t1 }; }
+    m = text.match(/\b([A-Za-z]+)\s+team\b/i);
+    if (m) { var t2 = 'the ' + m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() + ' team'; return { who: t2, whoKind: 'team', target: t2 }; }
+    // 6) roles
+    m = text.match(/\b(my boss|my manager|my lead|the team lead|the manager|the client|the customer|the vendor|the supplier|the designer|the developer|the devs?|the intern|the new hire|management|leadership)\b/i);
+    if (m) { var role = m[1].toLowerCase().replace(/^the devs?$/, 'the developer'); return { who: role, whoKind: 'role', target: role }; }
+    // 7) pronouns in blame context
+    m = text.match(/\b(they|he|she)\b\s+(?:never|always|still|didn'?t|did not|won'?t|haven'?t|keep|kept|forgot|ruined|messed|broke|lost|dropped|failed|sent|gave|said|made|are|were|is|was|can'?t|should)\b/i);
+    if (m) return { who: null, whoKind: 'pronoun', target: m[1].toLowerCase() };
+    if (/\byou\s+(?:never|always|still|didn'?t|did not|won'?t|haven'?t|keep|kept|forgot|ruined|messed|broke|lost|dropped|failed)\b/i.test(text) ||
+        /\byour\s+(?:team|fault|mistake|mess|delay|error|work|report|file|design|code|numbers|deck|draft|deliverable|deadline|job)\b/i.test(text)) {
+      return { who: null, whoKind: 'pronoun', target: 'you' };
+    }
+    return null;
+  }
+
+  function extractObjEn(text) {
+    var re = new RegExp(EN_OBJ_RE.source, 'gi');
+    var hits = [], m;
+    while ((m = re.exec(text)) !== null) {
+      var w = EN_OBJ_MAP[m[0].toLowerCase()];
+      if (w && hits.indexOf(w) < 0) hits.push(w);
+    }
+    return hits.slice(0, 2).join(' and ');
+  }
+
+  var EN_ISSUE_RULES = [
+    ['error',   /\b(wrong|incorrect|inaccurate|inaccuracy|error|errors|mistake|mistakes|typo|typos|bug|bugs|miscalculat\w*|misread|mismatch\w*|messed up|messed|muck(?:ed)? up|broke|broken)\b|\bnumbers?\s+(is|are|was|were)\s+(wrong|off)\b|\boff by\b/],
+    ['notsent', /\b(didn'?t|did not|never|haven'?t|hasn'?t|not|wasn'?t|weren'?t)\s+(?:yet\s+)?(?:send|sent|receive|received|get|got|arrive|arrived|come|came|share|shared|deliver|delivered|show up|showed up|reply|replied|respond|responded)\b|\bno sign of\b|\bnothing yet\b|\bstill waiting\b|\bnot yet (?:here|arrived|received|come)\b|\bnever got\b|\bdidn'?t get\b/],
+    ['missing', /\b(missing|forgot|forgotten|forget|left out|left off|omitted|omit|skipped|skip|incomplete|forgot to include|didn'?t include|not included|leave out)\b/],
+    ['delay',   /\b(late|delayed|delay|delays|overdue|behind schedule|behind|postponed|pushed back|too slow|slow|took forever|dragging|dragged|waiting (?:on|for)|waited|still not here)\b|\bmissed (?:the )?(?:deadline|due date|launch|release|window)\b/],
+    ['reject',  /\b(scrap|scrap it|drop it|drop this|let'?s not|let us not|don'?t do|do not proceed|don'?t proceed|forget it|no need|not worth|no point|kill it|cancel|pull the plug|abandon|bin it|skip it)\b/],
+    ['cost',    /\b(expensive|costly|overpriced|pricey|cost|costs|price|pricing|budget|quote|quotes|cheaper|afford|money|over budget|rip[- ]?off)\b|\bwaste of money\b/],
+    ['quality', /\b(bad|terrible|awful|horrible|poor|sloppy|messy|mess|garbage|trash|unusable|amateur|mediocre|low quality|bad quality|poor quality|not great|not good|not impressed|disappoint\w*|weak|underwhelming|cheap[- ]looking|disaster|joke)\b/],
+    ['change',  /\b(redo|fix|revise|rewrite|remake|rework|change|adjust|amend|update|start over|do it again)\b/],
+    ['deadline', /\b(?:finish|finishing|wrap up|wrapping up|complete|completing|submit|submitting|turn in|hand in|close out|closing out|deliver|delivering|send over)\b[^.?!]{0,40}\b(?:asap|as soon as possible|today|tonight|tomorrow|by eod|eod|by eow|eow|right now|immediately|by (?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?|this week|by the end of|before the weekend)\b|\b(?:deadline|due date)\b[^.?!]{0,25}\b(?:today|tonight|tomorrow|eod|eow|this week|friday|monday)\b|\b(?:eod|eow|cob)\b/],
+    ['praise',  /\b(great|good job|well done|nice work|nicely|love it|amazing|awesome|perfect|fantastic|impressive|thanks|thank you|kudos|solid work)\b/],
+    ['request', /\b(please|send|share|check|confirm|review|look at|follow up|let me know|tell me|give me|need you to|can you|could you|resend|forward|update me|get back to me)\b/]
+  ];
+
+  var EN_IMPACT_RULES = [
+    [/\b(ruin\w*|destroy\w*|catastroph\w*)\b/, 'a significant setback'],
+    [/\b(screwed|messed up|disaster|nightmare|blew up|blown up)\b/, 'a major disruption'],
+    [/\b(missed|miss|blew|blown)\s+(the\s+)?(deadline|due date|launch|release|window)\b/, 'a missed deadline'],
+    [/\b(complaint|complain\w*|escalat\w*|angry (?:client|customer)|client is (?:angry|upset))\b/, 'a customer-facing issue'],
+    [/\b(lost|lose|losing)\s+(?:a\s+|the\s+)?(?:client|customer|account|sale|deal)\b|\bfinancial loss\b/, 'a lost opportunity'],
+    [/\b(outage|downtime|broke(?:n)? (?:prod|production|the site)|site is down|server is down)\b/, 'an operational issue']
+  ];
+
+  var EN_IMPACT_DEFAULT = {
+    delay: 'a timeline slip', notsent: 'a timeline slip', error: 'rework', missing: 'rework', change: 'rework',
+    request: 'a delay', cost: 'budget pressure', reject: 'extra planning', quality: 'rework', deadline: 'a tight turnaround',
+    praise: 'a win', general: 'follow-up work'
+  };
+
+  var EN_URGENT_RE = /\b(asap|as soon as possible|right now|immediately|urgent(?:ly)?|hurry|today|tomorrow|by eod|eod|eow|by end of (?:day|week)|by (?:mon|tue|wed|thu|fri|sat|sun)[a-z]*|tonight)\b/;
+
+  function analyzeEn(raw) {
+    var text = (raw || '').replace(/\r\n/g, '\n').trim();
+    var norm = text.toLowerCase().replace(/\s+/g, ' ');
+    var whoInfo = extractWhoEn(text);
+    var bare = extractObjEn(text);
+    var issues = [];
+    EN_ISSUE_RULES.forEach(function (rule) {
+      if (rule[1].test(norm)) issues.push(rule[0]);
+    });
+    var impact = null, impactExplicit = false;
+    for (var i = 0; i < EN_IMPACT_RULES.length; i++) {
+      if (EN_IMPACT_RULES[i][0].test(norm)) { impact = EN_IMPACT_RULES[i][1]; impactExplicit = true; break; }
+    }
+    var primary = issues[0] || null;
+    if (!impact) impact = EN_IMPACT_DEFAULT[primary || 'general'];
+    var urgent = EN_URGENT_RE.test(norm);
+    var greeting = null;
+    if (/\b(?:merry|happy)\s+(?:christmas|xmas)\b|\bxmas\b/.test(norm)) greeting = 'holiday';
+    else if (/\bhappy new year\b|\bnew year'?s? greetings?\b/.test(norm)) greeting = 'newyear';
+    else if (/\bhappy holidays?\b|\bseason'?s greetings\b|\bholiday season\b/.test(norm)) greeting = 'holiday';
+    return {
+      raw: text, lang: 'en',
+      who: whoInfo ? whoInfo.who : null,
+      whoKind: whoInfo ? whoInfo.whoKind : null,
+      target: whoInfo ? whoInfo.target : null,
+      objBare: bare || '',
+      obj: bare ? ('the ' + bare) : '',
+      objWords: bare ? bare.split(' and ') : [],
+      issues: issues, primary: primary,
+      impact: impact, impactExplicit: impactExplicit,
+      urgent: urgent, greeting: greeting
+    };
+  }
+
+  function koWhoToEn(who, kind) {
+    if (!who) return { who: null, whoKind: null, target: null };
+    if (kind === 'person' && /^[A-Za-z]$/.test(who)) return { who: who.toUpperCase(), whoKind: 'person', target: who.toUpperCase() };
+    if (kind === 'team') {
+      if (/^[A-Za-z]\s?팀$/.test(who)) { var t = 'Team ' + who.charAt(0).toUpperCase(); return { who: t, whoKind: 'team', target: t }; }
+      if (KO_WHO_TEAM[who]) {
+        var mapped = KO_WHO_TEAM[who];
+        return { who: mapped, whoKind: /client|buyer/.test(mapped) ? 'role' : 'team', target: mapped };
+      }
+      if (/팀$/.test(who)) return { who: 'the team', whoKind: 'team', target: 'the team' };
+      return { who: null, whoKind: null, target: null };
+    }
+    if (kind === 'title' || kind === 'role') {
+      for (var k in KO_WHO_ROLE) {
+        if (who.indexOf(k) >= 0) return { who: KO_WHO_ROLE[k], whoKind: 'role', target: KO_WHO_ROLE[k] };
+      }
+      return { who: null, whoKind: null, target: null };
+    }
+    return { who: null, whoKind: null, target: null };
+  }
+
+  function koObjToEnBare(objWords) {
+    if (!objWords || !objWords.length) return null;
+    var out = [];
+    objWords.forEach(function (term) {
+      term.split(/\s+/).forEach(function (tok) {
+        var key = tok.toLowerCase();
+        var v = KO_OBJ_EN[key] || KO_OBJ_EN[tok];
+        if (v && out.indexOf(v) < 0) out.push(v);
+      });
+    });
+    if (!out.length) return null;
+    return out.join(' and ');
+  }
+
+  function toEnAnalysis(aKo) {
+    var w = koWhoToEn(aKo.who, aKo.whoKind);
+    var bare = koObjToEnBare(aKo.objWords);
+    var issues = aKo.issues.slice();
+    var primary = issues[0] || null;
+    var impact = aKo.impactExplicit ? (KO_IMPACT_EN[aKo.impact] || 'a notable impact') : EN_IMPACT_DEFAULT[primary || 'general'];
+    return {
+      raw: aKo.raw, lang: 'en',
+      who: w.who, whoKind: w.whoKind, target: w.target,
+      objBare: bare || '',
+      obj: bare ? ('the ' + bare) : '',
+      objWords: bare ? bare.split(' and ') : [],
+      issues: issues, primary: primary,
+      impact: impact, impactExplicit: aKo.impactExplicit,
+      urgent: aKo.urgent, greeting: null
+    };
+  }
+
+  /* ───────────── English templates · idiomatic corporate English ───────────── */
+
+  var EN_TPL = {
+    delay: {
+      exec: [
+        "{Own} came in late, which put a small dent in the timeline. I'm checking the impact and will share next steps.",
+        "The delayed {oN}{fromWho} created a timeline slip. We're assessing the impact and will share a revised plan shortly.",
+        "We've hit a short delay on {o}, and it's put some pressure on the timeline. We're working through the knock-on effects now and will come back shortly with options to keep things on track — more to follow."
+      ],
+      peer: [
+        "{hi}{O} came in late, which shifted our schedule a bit. Could you share what's ready so far so we can keep things moving?",
+        "{hi}The delay shifted our schedule a bit. Could you share what's ready so far so we can keep things moving?",
+        "{hi}Things are busy on your side, I know, and the delay has made our timeline a little tight. If anything is blocking it, just let me know — and whenever you can send it over, I'll pick it up from there. Thanks so much."
+      ],
+      client: [
+        "We hit a brief delay on our end. We'll send over an updated timeline shortly.",
+        "We ran into a brief delay on our end and appreciate your patience. We'll send over an updated timeline as soon as it's locked.",
+        "We ran into a brief delay on our end and appreciate your patience. We're double-checking the knock-on effects now and will send over a revised timeline as soon as it's locked. Thank you for bearing with us."
+      ],
+      feedback: [
+        "{hi}{O} came in late, which put some pressure on the timeline. Moving forward, let's align on timing up front.",
+        "{hi}This one came in a little late, which put some pressure on the timeline. Moving forward, let's add a quick mid-point check-in so we can catch blockers early.",
+        "{hi}This one came in a little later than planned, which put some pressure on the timeline. If something was getting in the way, I'd love to hear it — and moving forward, let's add a quick mid-point check-in so we can catch blockers early."
+      ]
+    },
+    notsent: {
+      exec: [
+        "{Own} still hasn't come in. I'll check where it stands and confirm the delivery date.",
+        "{Own} still hasn't come through, so I'm checking where things stand. I'll confirm the delivery date and share a plan to keep the timeline on track.",
+        "We're still waiting on {o} to come through. I'm checking in with the team on where it stands and will follow up with a clear handover plan so the timeline stays intact."
+      ],
+      peer: [
+        "{hi}{O} hasn't come through yet. Could you send it over when you get a chance?",
+        "{hi}{O} hasn't landed yet — could you check on your side whether anything slipped through the cracks? I'll pick it up the moment it arrives.",
+        "{hi}Sorry to nudge while things are busy, but {o} hasn't come through yet. Whenever you get a moment, could you take a quick look? I really appreciate it."
+      ],
+      client: [
+        "We're still waiting on {o}. We'll confirm the status and get back to you shortly.",
+        "{O} we were expecting hasn't come through yet. We're checking on our side as well and will follow up as soon as it's confirmed. Thank you for your patience.",
+        "{O} we were expecting hasn't landed just yet, so I wanted to reach out. We're double-checking things on our end too and will share an update as soon as it's confirmed. Thank you for your patience."
+      ],
+      feedback: [
+        "{hi}{O} hasn't come through yet. Going forward, sharing the expected timing up front would help.",
+        "{hi}This one hasn't come through yet. Moving forward, agreeing on a mid-point delivery time together would help.",
+        "{hi}This round's {o} hasn't come through yet. If something made it hard to send, feel free to share it — and going forward, let's agree on a delivery timing that works for both of us."
+      ]
+    },
+    error: {
+      exec: [
+        "An error came up in {o}. I'll review the corrected version once it's in.",
+        "We found an error in {o}. We're checking the accuracy now and will review the corrected version as soon as it's in.",
+        "In reviewing {o}, we found a few spots that don't match the reference data. We're working with the owner to confirm the cause and will re-verify the corrected version — more to follow shortly."
+      ],
+      peer: [
+        "{hi}{O} has a mistake in it. Could you check that part and share an update?",
+        "{hi}I spotted a few errors in {o}. I'll send over the list — once you've had a look, could you reshare the corrected version? Thanks.",
+        "{hi}Thanks for putting {o} together. On review, a few spots looked different from the reference, so whenever you have a moment, could you take another look? I'll send over what I found separately so it's easy to work through."
+      ],
+      client: [
+        "We found an error in {o}. We'll send over the corrected version shortly.",
+        "We found a few spots in {o} that differ from the reference. Apologies for the back-and-forth — we'll send over a corrected version shortly.",
+        "Thank you for reviewing {o} so carefully. During our check, a few spots looked different from the reference data, so we're reviewing them on our side as well and will share a corrected version promptly. Thank you for your patience."
+      ],
+      feedback: [
+        "{hi}An error came up in {o}. Going forward, a quick cross-check against the reference before sending would help.",
+        "{hi}This round, {o} had a few errors. Adding a quick cross-check against the reference before it goes out would help catch these early.",
+        "{hi}While reviewing {o} this time, a few spots looked different from the reference. If something was easy to miss, let's look at it together — and going forward, a quick cross-check before sending would catch these early."
+      ]
+    },
+    missing: {
+      exec: [
+        "Part of {o} was missing. I'll confirm what's missing and get it completed.",
+        "Some items were missing from {o}. I'll confirm the scope and review the completed version once it's in.",
+        "In reviewing {o}, we found a few gaps. I'll list what's missing, work with the owner to close them, and re-verify the final version."
+      ],
+      peer: [
+        "{hi}{O} is missing a few items. Could you send those over?",
+        "{hi}I noticed a few items are missing from {o}. I'll list them out — could you send those over and I'll fold them in right away?",
+        "{hi}Thanks for sending {o} over. On review, a few items seem to be missing — whenever you get a chance, could you send just those additions? Much appreciated."
+      ],
+      client: [
+        "A few items were missing from {o}. We'll complete them and follow up.",
+        "A few items in {o} appear to be missing. We're filling the gaps and will share an updated version shortly.",
+        "Thank you for putting {o} together so carefully. In our review, a few items seem to have been left out, so we're checking on our side as well and will share a completed version shortly."
+      ],
+      feedback: [
+        "{hi}A few items were missing from {o}. Running through a checklist before sending would help.",
+        "{hi}This time {o} was missing a few items. Doing a checklist pass before sending would help catch these.",
+        "{hi}This time a few items were missing from {o}. If something made it hard to catch, let's talk it through — and next time, let's do a checklist pass together before it goes out."
+      ]
+    },
+    cost: {
+      exec: [
+        "{Own} is coming in higher than expected. I'll compare it against alternative quotes.",
+        "{Own} is coming in above the expected range, so we should revisit the value against the budget. I'll pull together alternative quotes for comparison.",
+        "{Own} is priced a bit above where we expected, so we're taking another look at whether there's a better fit within the budget. I'll put together a short comparison and share it shortly."
+      ],
+      peer: [
+        "{hi}{O} is pricier than I expected. Could we look at alternatives together?",
+        "{hi}{O} came in higher than expected, so it may need another look within the budget. Could you help compare a few alternatives?",
+        "{hi}Thanks for putting {o} together. The cost feels higher than expected, so it would be great to look together at where we might be able to adjust within the budget."
+      ],
+      client: [
+        "{O} is above our budget range. We'd like to revisit the options.",
+        "{O} is slightly above our internal budget, so we'd like to revisit the terms. Could you let us know what alternatives might be available?",
+        "Thank you for the detailed information on {o}. Compared with our budget range, the cost is a little heavy on our side, so we'd welcome a quick conversation about what flexibility might be possible."
+      ],
+      feedback: [
+        "{hi}{O} looks higher than expected. Going through the pricing basis together would help.",
+        "{hi}{O} feels higher than the expected range. Next time, checking the pricing basis together before we decide would help.",
+        "{hi}I wanted to raise the cost side of {o}, which feels worth a bit more discussion. Let's go through the pricing basis together and see if there's a better option within the budget."
+      ]
+    },
+    reject: {
+      exec: [
+        "I'd suggest holding off on {o} for now. The return looks low relative to its priority.",
+        "I'd recommend holding {o} for now — it looks lower in priority relative to the expected impact. I'll put together alternatives to share.",
+        "Having looked at {o}, I think other priorities would move the needle more at this stage. I'll pull together alternatives so we can revisit it in a future cycle."
+      ],
+      peer: [
+        "{hi}Maybe we pause {o} for now? It might be worth realigning priorities first.",
+        "{hi}How about holding {o} for this cycle and focusing on other priorities first? Share your thoughts and we can sort it out together.",
+        "{hi}Thanks for suggesting {o}. Given the schedule and priorities this time, it might be better to pick it up together next round. If you have other thoughts, I'd love to hear them."
+      ],
+      client: [
+        "We won't be able to move forward with {o} this time. Thank you for understanding.",
+        "Given our internal schedule and priorities, we won't be able to proceed with {o} this time. We appreciate your understanding.",
+        "Thank you sincerely for the proposal. Given our internal priorities and schedule, we're unable to move forward with {o} this time, and we appreciate your understanding. I hope we can find a way to work together in the future."
+      ],
+      feedback: [
+        "{hi}{O} looks like it needs another look against our criteria. Let's check the priority criteria together.",
+        "{hi}{O} doesn't seem to fit the current priority criteria, so it needs another look. Let's talk through what criteria we should weigh together.",
+        "{hi}Thank you for thinking through {o}. Let's look at the current criteria and priorities together and see how to take it forward in a better direction next time."
+      ]
+    },
+    quality: {
+      exec: [
+        "{Own} is falling short of expectations. I'll set clear criteria and review it again.",
+        "{Own} doesn't quite meet our internal standard in a few areas. I'll align on the criteria and share what needs to change.",
+        "Having reviewed {o}, a few areas are below the quality bar we were expecting. I'll align on the criteria with the team and put together a plan to close the gaps."
+      ],
+      peer: [
+        "{hi}{O} isn't quite at the level we expected. Could we look at what to refine together?",
+        "{hi}Looking at {o}, a few parts are below what we expected. Could you take another pass against the criteria?",
+        "{hi}Thanks for your work on {o}. A few parts could use a bit more polish, so I'll share the criteria and it would be great to look at them together."
+      ],
+      client: [
+        "A few parts of {o} don't meet the standard and need revision. We'll share the direction shortly.",
+        "A few parts of {o} you sent don't quite meet the standard, so we'd like to request a revision. We'll share the criteria shortly.",
+        "We reviewed {o} you sent in detail. A few parts differ somewhat from the standard, so we'll align the criteria on our side and follow up. We'll get there together with a little more fine-tuning."
+      ],
+      feedback: [
+        "{hi}{O} this time fell short of the standard we expected. Let's go over what criteria need to be met.",
+        "{hi}This time {o} fell short of the quality bar we expected. Agreeing on the criteria up front next time would help.",
+        "{hi}Thank you for your work on {o} this time. Let's look together at the parts that fell short of what we expected and set things up so the next round lands closer to the mark."
+      ]
+    },
+    change: {
+      exec: [
+        "{Own} needs a revision. I'll send over the requested changes.",
+        "{Own} needs a few changes. I'll put the requests together, send them over, and review the revised version.",
+        "We spotted a few areas in {o} that need adjustment. I'll align with the owner on the direction and review the revised version once it's in."
+      ],
+      peer: [
+        "{hi}Could you revise {o}? Just let me know once it's updated.",
+        "{hi}{O} needs a few changes. I'll put the requests together — once they're in, could you reshare?",
+        "{hi}Thanks for sending {o} over. A few parts could use a tweak, so I'll put the requests together for you. Whenever you can, a revision would be much appreciated."
+      ],
+      client: [
+        "We'd like to request a few changes to {o}. We'll share the details shortly.",
+        "We'd like to request a few revisions to {o} you sent. We'll put the details together and follow up.",
+        "Thank you for sending {o} — we've reviewed it. We'd like to ask if a few parts could be adjusted, and we'll put the specifics together and follow up."
+      ],
+      feedback: [
+        "{hi}{O} needs one more pass. Let's check the revision criteria together.",
+        "{hi}{O} needs one more round of revision. I'll send over the requests — working them in would be great.",
+        "{hi}It feels like {o} just needs a little more polish. I'll put the direction together and share it with you."
+      ]
+    },
+    deadline: {
+      exec: [
+        "To keep things on track, could we close out {o} by EOD if feasible? I'll flag any risks as they come up.",
+        "We're working toward closing out {o} by EOD if feasible. I'll flag any blockers early so we can adjust the plan if needed.",
+        "As we head into the break, it would help to wrap up {o} where possible. If EOD isn't realistic, let's agree on a date that works so nothing gets rushed."
+      ],
+      peer: [
+        "{hi}Could you wrap up {o} by EOD if feasible? Thanks in advance.",
+        "{hi}Could you wrap up {o} by EOD if feasible? If the timing is tight, just let me know what's realistic.",
+        "{hi}When you get a chance, could you wrap up {o}? If EOD is tight, a realistic date works just as well — I'd rather we get it right than rush. Thanks so much."
+      ],
+      client: [
+        "We're working to close out {o} by EOD if feasible and will keep you posted.",
+        "We're aiming to close out {o} by EOD if feasible and will share an update as soon as it's confirmed.",
+        "We're hoping to wrap up {o} in the coming days and will keep you posted along the way. If anything is easier on your side, just let us know."
+      ],
+      feedback: [
+        "{hi}Let's wrap up {o} by EOD if feasible, and flag early if something is in the way.",
+        "{hi}Could we wrap up {o} by EOD if feasible? If the timing is tight, tell me early so we can plan around it.",
+        "{hi}If {o} can be wrapped up in the next day or so, that would give us room to breathe. If time is tight, let's agree on a date that feels realistic."
+      ]
+    },
+    request: {
+      exec: [
+        "Could we get a check on {o}? I'll share the result as soon as I have it.",
+        "We need a confirmation on {o}. I've pinged the owner and will share the result as soon as it comes in.",
+        "A quick confirmation on {o} would help move things forward. I'll check in with the owner and put the results together for you."
+      ],
+      peer: [
+        "{hi}Could you check {o}? Just reply once it's confirmed.",
+        "{hi}Could you take a look at {o} and let me know? I'll move to the next step as soon as it's confirmed.",
+        "{hi}When you have a moment, could you take another look at {o}? I'll move straight to the next step once it's confirmed. Thank you."
+      ],
+      client: [
+        "Could you confirm {o}? We'll update you as soon as it's confirmed.",
+        "Apologies for the extra step, but could you confirm {o} once more? We'll update you right away once it's confirmed.",
+        "Sorry to trouble you, but would you be able to confirm {o} once more? We'll share the next step as soon as it's confirmed."
+      ],
+      feedback: [
+        "{hi}Could you check {o} and share what you find?",
+        "{hi}Could you check {o} and share what you find? We can review it together.",
+        "{hi}It would be great if you could take another look at {o}. If anything is difficult, let's sort it out together."
+      ]
+    },
+    praise: {
+      exec: [
+        "{Own} came out better than expected. I'll share the highlights with the team.",
+        "{Own} came out better than expected. I'll pull together the key points and share them.",
+        "{Own} was wrapped up really well, beyond what we expected. I'll put together the highlights so the rest of the team can learn from it."
+      ],
+      peer: [
+        "{hi}Thanks for putting {o} together so well — it made the schedule much easier.",
+        "{hi}Thanks for such a clean job on {o}. We can move to the next step much more smoothly because of it.",
+        "{hi}Thank you so much for pulling {o} together so well while things were busy. It really helped a lot."
+      ],
+      client: [
+        "We received {o} — thank you for putting it together so neatly.",
+        "We've reviewed {o} — thank you for the careful write-up. We look forward to the next step.",
+        "Thank you for taking such care with {o}. We truly appreciate it, and we look forward to continuing the next steps together."
+      ],
+      feedback: [
+        "{hi}Thanks for pulling {o} together so cleanly. Keep up the same flow.",
+        "{hi}{O} was put together really well this time. Keep working to the same standard.",
+        "{hi}Thank you for the great work on {o}. This kind of work has a real impact on the team — please keep it up."
+      ]
+    },
+    general: {
+      exec: [
+        "I'll take a look at {o} and share next steps.",
+        "I'd like to align on {o}. I'll review the details and share a plan for next steps.",
+        "This one deserves a closer look. I'll go through {o} with the owner and put together next steps for you."
+      ],
+      peer: [
+        "{hi}Could you take a look at {o} and share your thoughts?",
+        "{hi}It would be good to look at {o} together. I'll set up the next step as soon as I hear back.",
+        "{hi}When you have a moment, I'd really appreciate taking a look at {o} together. I'll build on what we find and move the next step forward."
+      ],
+      client: [
+        "Could you share your thoughts on {o}? We'll follow up as soon as we hear back.",
+        "We're looking into {o} on our side and will share the details as soon as possible. Thank you for waiting.",
+        "We're looking carefully into {o} you asked about. We'll share accurate details as soon as they're confirmed. Thank you for your patience."
+      ],
+      feedback: [
+        "{hi}It would be good to go over {o} together.",
+        "{hi}Let's go over {o} together and confirm the next step.",
+        "{hi}Feel free to share what you think about {o} — let's look at it together and sort out the next step."
+      ]
+    }
+  };
+
+  var CONNECT_EN = { exec: 'In addition,', peer: 'Also,', client: 'In addition,', feedback: 'Also,' };
+  var URGENT_EN = {
+    exec: " I'm treating this as a priority given the timeline.",
+    peer: ' Since the timeline is tight, a quick reply when you can would be much appreciated.',
+    client: " Given the tight timeline, we'll share an update as soon as we can.",
+    feedback: ' Given how tight the timeline was, sharing progress a bit earlier next time would help.'
+  };
+  var SECOND_CLAUSE_EN = {
+    delay: 'the delivery timing ran later than planned',
+    notsent: 'the material is still pending delivery',
+    error: 'a few errors came up',
+    missing: 'a few items were missing',
+    cost: 'the cost side needs a closer look',
+    quality: 'the quality bar needs a closer look',
+    reject: 'how to proceed needs a closer look',
+    change: 'a revision is needed',
+    request: 'a quick confirmation would help',
+    praise: ''
+  };
+  var SECOND_OK_EN = {
+    delay: ['error', 'missing', 'cost', 'quality'],
+    notsent: ['error', 'missing', 'cost'],
+    error: ['missing', 'cost', 'quality'],
+    missing: ['error', 'cost'],
+    cost: ['delay', 'quality'],
+    quality: ['error', 'delay', 'missing'],
+    reject: ['cost'],
+    change: ['error', 'delay'],
+    deadline: ['delay', 'error', 'missing', 'quality', 'change', 'cost'],
+    request: ['delay', 'error', 'missing'],
+    praise: [],
+    general: []
+  };
+  var EN_OBJ_DEFAULT = {
+    delay: 'handoff', notsent: 'file', error: 'data', missing: 'file', cost: 'proposal', reject: 'idea',
+    quality: 'deliverable', change: 'draft', deadline: 'remaining items', request: 'details', praise: 'work', general: 'details'
+  };
+  var GREET_EN = {
+    holiday: {
+      exec: "With the holidays coming up, here's a quick update. ",
+      client: 'Warm holiday wishes to you and your team. ',
+      feedback: "Hope you're having a good holiday season. ",
+      peer: 'Happy Holidays'
+    },
+    newyear: {
+      exec: "With the new year getting started, here's a quick update. ",
+      client: 'Warm wishes for the new year to you and your team. ',
+      feedback: 'Hope the new year is off to a good start. ',
+      peer: 'Happy New Year'
+    }
+  };
+
+  function resolveObjEnBare(cat, a) {
+    if (a.objBare) return a.objBare;
+    return EN_OBJ_DEFAULT[cat] || 'details';
+  }
+
+  function makeCtxEn(a, cat, tone) {
+    var bare = resolveObjEnBare(cat, a);
+    var o = bare.split(' and ').map(function (w) { return /^(this|these|those)$/.test(w) ? w : ('the ' + w); }).join(' and ');
+    var named = !!(a.who && (a.whoKind === 'person' || a.whoKind === 'team' || a.whoKind === 'role'));
+    var whoOf = named ? (a.who + "'s ") : '';
+    var own = named ? (whoOf + bare) : o;
+    own = own.charAt(0).toUpperCase() + own.slice(1);
+    var fromWho = named ? (' from ' + a.who) : '';
+    var hiName = '';
+    if (named) {
+      if (a.whoKind === 'person') hiName = a.who;
+      else if (a.whoKind === 'team') {
+        hiName = a.who === 'your team' ? 'team' : a.who.replace(/^the\s+/i, '');
+        hiName = hiName.charAt(0).toUpperCase() + hiName.slice(1);
+      }
+    }
+    var ctx = {
+      who: a.who || '', whoOf: whoOf, own: own, Own: own, o: o, O: o.charAt(0).toUpperCase() + o.slice(1),
+      oN: bare, imp: a.impact || '', fromWho: fromWho,
+      hi: hiName ? ('Hi ' + hiName + ', ') : '', hiName: hiName, greet: ''
+    };
+    if (a.greeting && GREET_EN[a.greeting]) {
+      var G = GREET_EN[a.greeting];
+      if (tone === 'peer') {
+        if (hiName) { ctx.greet = 'Hi ' + hiName + ' — ' + G.peer + '! '; ctx.hi = ''; }
+        else ctx.greet = G.peer + ', everyone! ';
+      } else if (tone === 'exec') ctx.greet = G.exec;
+      else if (tone === 'client') ctx.greet = G.client;
+      else if (tone === 'feedback') ctx.greet = G.feedback;
+    }
+    return ctx;
+  }
+
+  function fillEn(tpl, ctx) {
+    var s = (ctx.greet || '') + tpl;
+    var hiIdx = s.indexOf('{hi}');
+    if (hiIdx >= 0) s = s.replace('{hi}', ctx.hi || '');
+    s = s.replace(/\{(\w+)\}/g, function (m, k) { return ctx[k] != null ? ctx[k] : m; });
+    if (ctx.hi && hiIdx >= 0) {
+      var i = hiIdx + ctx.hi.length;
+      var ch = s.charAt(i), nx = s.charAt(i + 1);
+      if (/[A-Z]/.test(ch) && !(ch === 'I' && !/[a-z]/.test(nx))) {
+        s = s.slice(0, i) + ch.toLowerCase() + s.slice(i + 1);
+      }
+    }
+    return s;
+  }
+
+  function buildTextEn(a, tone, strength) {
+    var level = Math.max(0, Math.min(2, strength | 0));
+    var cat = a.primary || 'general';
+    if (!EN_TPL[cat]) cat = 'general';
+    var ctx = makeCtxEn(a, cat, tone);
+    var text = fillEn(EN_TPL[cat][tone][level], ctx);
+    var secs = SECOND_OK_EN[cat] || [];
+    for (var i = 0; i < a.issues.length; i++) {
+      var s = a.issues[i];
+      if (s !== cat && secs.indexOf(s) >= 0) {
+        text += ' ' + CONNECT_EN[tone] + ' ' + SECOND_CLAUSE_EN[s] + '.';
+        break;
+      }
+    }
+    if (a.urgent && cat !== 'praise' && cat !== 'deadline') text += URGENT_EN[tone];
+    return text;
+  }
+
+  function buildEnResult(a, hl, strength) {
+    var nu = collectNuances(a.raw).filter(function (n) {
+      return hl.some(function (h) { return h.start === n.start && h.end === n.end && h.type === 'nuance'; });
+    });
+    var counts = { blame: 0, judgment: 0, command: 0, nuance: 0 };
+    hl.forEach(function (h) { counts[h.type]++; });
+    var tones = EN_TONES.map(function (t) {
+      return { id: t.id, no: t.no, name: t.name, tag: t.tag, desc: t.desc, text: buildTextEn(a, t.id, strength) };
+    });
+    return { empty: false, lang: 'en', analysis: a, highlights: hl, counts: counts, nuances: nu, tones: tones };
+  }
+
+  function reframeEn(raw, strength) {
+    var text = (raw || '').trim();
+    if (!text) {
+      return { empty: true, lang: 'en', analysis: null, highlights: [], counts: { blame: 0, judgment: 0, command: 0, nuance: 0 }, nuances: [], tones: [] };
+    }
+    var a = analyzeEn(text);
+    var hl = findHighlightsEn(text);
+    return buildEnResult(a, hl, strength);
+  }
+
+  function reframeKoToEn(raw, strength) {
+    var text = (raw || '').trim();
+    if (!text) {
+      return { empty: true, lang: 'en', analysis: null, highlights: [], counts: { blame: 0, judgment: 0, command: 0, nuance: 0 }, nuances: [], tones: [] };
+    }
+    var aKo = analyze(text);
+    var a = toEnAnalysis(aKo);
+    var hl = findHighlights(text);
+    return buildEnResult(a, hl, strength);
+  }
+
   global.SOFTEN = {
     TONES: TONES,
     STRENGTHS: STRENGTHS,
     SAMPLES: SAMPLES,
     CAT_LABEL: CAT_LABEL,
     HL_TYPES: HL_TYPES,
+    KO_TEXT: KO_TEXT,
+    EN: {
+      TONES: EN_TONES,
+      STRENGTHS: EN_STRENGTHS,
+      SAMPLES: EN_SAMPLES,
+      CAT_LABEL: EN_CAT_LABEL,
+      HL_TYPES: EN_HL_TYPES,
+      TEXT: EN_TEXT
+    },
     analyze: analyze,
+    analyzeEn: analyzeEn,
     findHighlights: findHighlights,
-    reframe: reframe
+    findHighlightsEn: findHighlightsEn,
+    collectNuances: collectNuances,
+    reframe: reframe,
+    reframeEn: reframeEn,
+    reframeKoToEn: reframeKoToEn
   };
 })(typeof window !== 'undefined' ? window : globalThis);
